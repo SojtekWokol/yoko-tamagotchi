@@ -29,7 +29,9 @@ L = [l.strip().split('=') for l in open('frames/heads.txt')]; o = Image.new('RGB
 for r, (nm, v) in enumerate(L):
     X, Y = r % 2 * 576, r // 2 * 100 + 16; o.alpha_composite(Image.open(f'frames/{nm}.png').convert('RGBA'), (X, Y))
     for i, q in enumerate(v.split(';')):
-        x, y, a = map(int, q.split(',')); j = (max(-60, min(20, a)) + 60) // 10; cx, cy = X + i * 96 + x - 30, Y + y + 3 - 42
+        x, y, a = map(int, q.split(','))
+        if x < 0: continue   # główka schowana, bez czapki
+        j = (max(-60, min(20, a)) + 60) // 10; cx, cy = X + i * 96 + x - 30, Y + y + 3 - 42
         o.alpha_composite(H.crop((j * 60, 0, j * 60 + 60, 60)), (max(0, cx), max(0, cy)), (max(0, -cx), max(0, -cy)))
 o.resize((o.width * 3 // 2, o.height * 3 // 2), 0).save(S + 'hats.png')
 z = Image.new('RGBA', (300, 110), (90, 130, 170, 255)); x = 4

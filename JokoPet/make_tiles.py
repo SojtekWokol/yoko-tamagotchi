@@ -39,5 +39,5 @@ for l in open(R2 + 'heads.txt'):
     n, v = l.strip().split('='); a = Image.open(R2 + n + '.png').convert('RGBA')
     for i, q in enumerate(v.split(';')):
         x, y, g = map(int, q.split(',')); k = (max(-60, min(20, g)) + 60) // 10; big = Image.new('RGBA', (176, 176)); big.alpha_composite(a.crop((i * 96, 0, i * 96 + 96, 84)), (40, 48))
-        big.alpha_composite(hat.crop((k * 60, 0, k * 60 + 60, 60)), (40 + x - 30, 48 + y - 39)); ic = Image.new('RGBA', (116, 116), (0, 0, 0, 255)); ic.alpha_composite(big.crop((30, 40, 146, 156)))
+        if x > 0: big.alpha_composite(hat.crop((k * 60, 0, k * 60 + 60, 60)), (40 + x - 30, 48 + y - 39)); ic = Image.new('RGBA', (116, 116), (0, 0, 0, 255)); ic.alpha_composite(big.crop((30, 40, 146, 156)))
         ic.convert('RGB').save(f'{OUT}xpet_{n}_{i}.png', optimize=True)

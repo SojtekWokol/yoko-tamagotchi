@@ -6,7 +6,7 @@ os.makedirs('frames', exist_ok=True)
 SHEETS = [t for t in [('gpt/s2_a.png', ['idle','walk','sit','sleep']), ('gpt/s2_b.png', ['eat','play','happy','bath']), ('gpt/s2_c.png', ['sad','dirty','run','pet']), ('gpt/s2_d.png', ['bark','dig','sniff','stretch']), ('gpt/s2_e.png', ['greet','belly','carry','paw']),
     ('gpt/s2_f.png', ['play_slipper','play_hedgehog','play_long','sleep_slipper']), ('gpt/s2_g.png', ['carry_slipper','carry_hedgehog','carry_long','sleep_hedgehog']),
     ('gpt/s2_h.png', ['treat_sausage','treat_stick','treat_biscuit','treat_carrot']),
-    ('gpt/s2_i.png', ['play_deer','carry_deer','gift','sleep_deer'])] if os.path.exists(t[0])]
+    ('gpt/s2_i.png', ['play_deer','carry_deer','gift','sleep_deer']), ('gpt/s2_j.png', ['rummage'])] if os.path.exists(t[0])]
 P = 3; W, H = 96, 84; GROUND = 82      # wielkość piksela w arkuszu i rozmiar klatki
 AIR = {'happy', 'run'}
 out = {}
@@ -46,8 +46,8 @@ for path, names in SHEETS:
         solid = nd.binary_opening(solid, iterations=2)
     lab, n = nd.label(nd.binary_dilation(solid, iterations=2)); sl = nd.find_objects(lab)
     area = nd.sum(solid, lab, range(1, n + 1)); order = np.argsort(-area)
-    mains = sorted([(sl[i], i + 1) for i in order[:24]], key=lambda t: t[0][0].start + t[0][0].stop)
-    cells = [sorted(mains[r * 6:r * 6 + 6], key=lambda t: t[0][1].start) for r in range(4)]
+    mains = sorted([(sl[i], i + 1) for i in order[:6 * len(names)]], key=lambda t: t[0][0].start + t[0][0].stop)
+    cells = [sorted(mains[r * 6:r * 6 + 6], key=lambda t: t[0][1].start) for r in range(len(names))]
     cent = {l: ((s[0].start + s[0].stop) / 2, (s[1].start + s[1].stop) / 2) for r in cells for s, l in r}
     member = {l: [l] for l in cent}
     for i in range(1, n + 1):
@@ -59,7 +59,7 @@ for path, names in SHEETS:
     for r, name in enumerate(names):
         rowbottom = max(s[0].stop for s, l in cells[r]); frames = []
         for s, l in cells[r]:
-            keep = [k for k in member[l] if k == l or name not in ('idle', 'pet')]   # bez kresek ruchu
+            keep = [k for k in member[l] if k == l or name not in ('idle', 'pet', 'rummage')]   # bez kresek ruchu
             m = np.isin(lab, keep) & solid
             ys, xs = np.where(m); x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
             base = rowbottom if name in AIR else s[0].stop
@@ -95,6 +95,8 @@ for path, names in SHEETS:
         ref = None; row = []
         for o, b, X in frames:
             x = (W + 40) // 2 - core(o)
+            if name == 'rummage':   # klatki wyrównane do skrzynki, żeby stała w miejscu
+                q = o.astype(int); xs = np.where(((q[..., 0] > 200) & (q[..., 1] > 130) & (q[..., 1] < 190) & (q[..., 2] < 110) & (q[..., 3] > 0)).sum(0) > 5)[0]; row.append(place(o, b, 100 - xs.max())); continue
             if ref is None: c = place(o, b, x)
             else:
                 cand = []
@@ -122,6 +124,7 @@ icons = '../YokoPlugin/src/Images/'
 from things import things   # zabawki, legowisko, smaczki; świąteczne rzeczy robi prep_xmas.py
 things('gpt/toys.png', [('slipper', 37), ('hedgehog', 28), ('long', 41), ('ball', 12)])
 things('gpt/bed.png', [('bed', 112)])
+things('gpt/box.png', [('box', 40)])
 things('gpt/treats.png', [('sausage', 19), ('stick', 26), ('biscuit', 18), ('carrot', 22)])
 for i, n in enumerate(out):
     for pre, src in (('', arr), ('lcd_', lcd)): Image.fromarray(src[i * H:(i + 1) * H]).save(f'frames/{pre}{n}.png', optimize=True)

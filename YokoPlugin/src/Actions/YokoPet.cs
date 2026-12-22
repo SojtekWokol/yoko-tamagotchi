@@ -86,7 +86,7 @@ namespace Loupedeck.YokoPlugin
         {
             ("feed", "Nakarm", "eat", 2), ("play", "Baw się", "play", 5), ("bath", "Kąpiel", "bath", 3),
             ("sleep", "Drzemka", "sleep", 4), ("call", "Zawołaj", "run", 0), ("hide", "Schowaj / pokaż", "sit", 0), ("skin", "Styl LCD", "idle", 0), ("meet", "Spotkanie", "", 0), ("xmas", "Święta", "xmas", 0), ("gift", "Prezent", "gift", 5),
-            ("play:slipper", "Klapek", "play_slipper", 3), ("play:hedgehog", "Jeżyk", "play_hedgehog", 5), ("play:long", "Długi jeż", "play_long", 2), ("play:ball", "Piłka", "play", 3), ("play:deer", "Reniferek", "play_deer", 5), ("toys", "Schowaj / rozłóż", "carry_slipper", 2),
+            ("play:slipper", "Klapek", "play_slipper", 3), ("play:hedgehog", "Jeżyk", "play_hedgehog", 5), ("play:long", "Długi jeż", "play_long", 2), ("play:ball", "Piłka", "play", 3), ("play:deer", "Reniferek", "play_deer", 5), ("tidy", "Do skrzynki", "rummage", 1), ("toys", "Schowaj / rozłóż", "carry_slipper", 2),
             ("treat:sausage", "Serdelek", "treat_sausage", 2), ("treat:stick", "Kabanos", "treat_stick", 2), ("treat:biscuit", "Ciasteczko", "treat_biscuit", 2), ("treat:carrot", "Marchewka", "treat_carrot", 2),
         };
 
@@ -235,7 +235,7 @@ namespace Loupedeck.YokoPlugin
     {
         private static readonly String[] Main = { "pet", "stat:hunger", "stat:fun", "stat:energy", "stat:clean", "stat:bond", "menu:actions", "meet" };
         private static readonly String[] Actions = { "menu:back", "feed", "menu:treats", "menu:toys", "sleep", "bath", "pet", "call", "skin", "hide", "xmas", "gift" };
-        private static readonly String[] Toys = { "menu:actions", "play:slipper", "play:hedgehog", "play:long", "play:ball", "play:deer", "toys" };
+        private static readonly String[] Toys = { "menu:actions", "play:slipper", "play:hedgehog", "play:long", "play:ball", "play:deer", "tidy", "toys" };
         private static readonly String[] Treats = { "menu:actions", "treat:sausage", "treat:stick", "treat:biscuit", "treat:carrot" };
         private readonly PetMenu _menu;
         private String _page = "menu:back";

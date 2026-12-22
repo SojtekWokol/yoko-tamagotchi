@@ -30,6 +30,7 @@ static class BondTests
         File.WriteAllText(f, "hunger=50\r\nxp=100\r\n"); p2 = new Pet(f); Ok(p2.B.Trust == 20 && p2.Xp == 100, "stary zapis 0.2 sie wczytuje");
         p2 = new Pet(f) { Sleeping = true, Energy = 40 }; p2.Advance(0.2); Ok(Math.Abs(p2.Energy - 70) < 0.01, "12 minut drzemki = +30 energii"); File.Delete(f);
         p1 = new Pet(f) { ToysAway = true, ToyPos = "slipper:0.31,bed:0.9" }; p1.Save(); p2 = new Pet(f); Ok(p2.ToysAway && p2.ToyPos == "slipper:0.31,bed:0.9", "miejsca zabawek i legowiska zapamietane"); File.Delete(f);
+        p1 = new Pet(f) { Boxed = "slipper,long" }; p1.Save(); Ok(new Pet(f).Boxed == "slipper,long", "zawartosc skrzynki zapamietana"); File.Delete(f);
         p1 = new Pet(f) { Deer = true, XmasMode = 2 }; p1.Save(); p2 = new Pet(f); Ok(p2.Deer && p2.XmasMode == 2, "reniferek i ustawienie swiat zapamietane"); File.Delete(f);
         Func<int, int, String> se = (m, d) => { Season.Force = new DateTime(2026, m, d); return (Season.Xmas ? "S" : "-") + (Season.GiftTime ? "P" : "-"); };
         Ok(se(12, 5) == "--" && se(12, 6) == "S-" && se(12, 23) == "S-" && se(12, 24) == "SP" && se(1, 6) == "SP" && se(1, 7) == "--" && se(7, 1) == "--", "kalendarz swiat i prezentu");

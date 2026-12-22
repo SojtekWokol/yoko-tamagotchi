@@ -52,24 +52,24 @@ partial class PetForm
         bed = new ToyWindow("bed", src["toy_bed"], src["lcd_toy_bed"], dpi);
         bed.Put(wa.Left + wa.Width * (pos.ContainsKey("bed") ? pos["bed"] : 0.88), 0);
         bed.Clicked = delegate { Exec("nap"); }; bed.Settled = delegate { KeepPositions(); };
-        MakeXmas(pos);
+        MakeXmas(pos); MakeBox(pos);
     }
     void KeepPositions()
     {
         var wa = Screen.PrimaryScreen.WorkingArea; var l = new List<String>();
-        foreach (var w in new List<ToyWindow>(toys) { bed, tree, present }) l.Add(w.Id + ":" + ((w.X - wa.Left) / wa.Width).ToString("0.####", CultureInfo.InvariantCulture));
+        foreach (var w in new List<ToyWindow>(toys) { bed, tree, present, box }) l.Add(w.Id + ":" + ((w.X - wa.Left) / wa.Width).ToString("0.####", CultureInfo.InvariantCulture));
         P.ToyPos = String.Join(",", l);
     }
     void ShowToys()
     {
         bool on = !(Away || P.ToysAway), xt = on && Xmas, xp = on && HasPresent && mode != "gift";
         if (tree.Visible != xt) tree.Visible = xt; if (present.Visible != xp) present.Visible = xp; W.Raise(tree);
-        foreach (var w in toys) { bool v = on && !w.Held && Owned(w.Id); if (w.Visible != v) w.Visible = v; }
-        if (bed.Visible != on) bed.Visible = on; W.Raise(bed); W.Raise(present);
+        foreach (var w in toys) { bool v = on && !w.Held && !w.Boxed && Owned(w.Id); if (w.Visible != v) w.Visible = v; }
+        if (bed.Visible != on) bed.Visible = on; bool xb = on && mode != "rummage"; if (box.Visible != xb) box.Visible = xb; W.Raise(bed); W.Raise(present); W.Raise(box);
         foreach (var w in treats) { bool v = !Away; if (w.Visible != v) w.Visible = v; }
         foreach (var w in toys) W.Raise(w); foreach (var w in treats) W.Raise(w); W.Raise(this); // legowisko pod spodem, Yoko na samej górze
     }
-    List<ToyWindow> AllThings() { var l = new List<ToyWindow>(toys) { bed, tree, present }; l.AddRange(treats); return l; }
+    List<ToyWindow> AllThings() { var l = new List<ToyWindow>(toys) { bed, tree, present, box }; l.AddRange(treats); return l; }
     bool HasBed { get { return !P.ToysAway && !bed.Dragged; } }
     // miękkie futro: kto wejdzie na legowisko, stoi trochę wyżej
     int LiftAt(double px)
@@ -77,14 +77,14 @@ partial class PetForm
         if (P.ToysAway || bed.Dragged || bed.Y < -2) return 0;
         double edge = bed.ImgWidth * S / 2.0 - Math.Abs(px - bed.X); return (int)(Math.Max(0, Math.Min(1, edge / (16.0 * S))) * 9 * S);
     }
-    bool ToysMoving { get { if (bed.Visible && bed.Moving || tree.Visible && tree.Moving || present.Visible && present.Moving) return true; foreach (var w in treats) if (w.Visible && w.Moving) return true; foreach (var w in toys) if (w.Visible && w.Moving) return true; return false; } }
+    bool ToysMoving { get { if (bed.Visible && bed.Moving || tree.Visible && tree.Moving || present.Visible && present.Moving || box.Visible && box.Moving) return true; foreach (var w in treats) if (w.Visible && w.Moving) return true; foreach (var w in toys) if (w.Visible && w.Moving) return true; return false; } }
 
     static bool Holds(String m, String withToy) { return m == "play" || m == "carry" || m == "ask" || m == "sleep" && withToy != ""; }
     // zabawka znika z pulpitu, bo jest na rysunku Yoko
     void Hold(String id)
     {
         var w = Win(id); if (held == w) return;
-        Drop(); held = w; if (w != null) { w.Held = true; ShowToys(); }
+        Drop(); held = w; if (w != null) { TakeOut(w); w.Held = true; ShowToys(); }
     }
     // odkłada ją przed sobą, dokładnie tam, gdzie była na rysunku
     void Drop()
@@ -100,14 +100,15 @@ partial class PetForm
         if (P.ToysAway || held == want) { Got(); return; }
         Mode("fetch", 1e9);
     }
-    bool FetchRuns { get { return want != null && (plan == "play" || plan == "return" || Math.Abs(want.X - x) > 4 * Cell); } }
+    bool FetchRuns { get { return want != null && (plan == "play" || plan == "return" || Math.Abs((want.Boxed ? box.X : want.X) - x) > 4 * Cell); } }
     void BehaveFetch(double dt)
     {
         if (want == null) { Mode("idle", 3); return; }
-        double side = want.X < x ? -1 : 1, d = Clamp(want.X - side * 27 * S) - x, sp = (FetchRuns ? 230 : 30) * S * dt;
+        ToyWindow at = want.Boxed ? box : want; // zabawka w skrzynce: najpierw do skrzynki
+        double side = at.X < x ? -1 : 1, d = Clamp(at.X - side * (want.Boxed ? BoxReach : 27) * S) - x, sp = (FetchRuns ? 230 : 30) * S * dt;
         left = side < 0;
         if (Math.Abs(d) > sp) { left = d < 0; x += Math.Sign(d) * sp; }
-        else { x += d; left = want.X < x; if (want.OnFloor && Math.Abs(want.Vx) < 60 * dpi) { Got(); return; } }
+        else { x += d; left = at.X < x; if (at.OnFloor && Math.Abs(at.Vx) < 60 * dpi) { if (want.Boxed) { Mode("rummage", 3.4); ShowToys(); } else Got(); return; } }
         if (modeT > 25) { if (plan == "sleep") { sleepToy = ""; Doze(); } else { Say("Oddaj…", 2); Mode("idle", Pause()); } }
     }
     void Got()
@@ -125,6 +126,7 @@ partial class PetForm
     void Delivered()
     {
         if (plan == "sleep") { Doze(); return; }
+        if (plan == "playnow") { plan = "play"; Got(); return; }
         if (bringBack)
         {
             bringBack = false; P.Add(-1, 12, -2, -1); P.B.Played("ball"); Say(rnd.Next(2) == 0 ? "Rzuć jeszcze!" : "Przyniosłam!", 2.5); Burst("heart", 4);
@@ -142,7 +144,7 @@ partial class PetForm
         zoom = 0; called = napAfter = greetAfter = false; Say(w.Id == "slipper" ? "Mój klapek!" : "Aport!", 1.8); Fetch(w.Id, "return");
     }
 
-    bool GoingToSleep { get { return plan == "sleep" && (mode == "fetch" || mode == "carry" || mode == "tobed"); } }
+    bool GoingToSleep { get { return plan == "sleep" && (mode == "fetch" || mode == "rummage" || mode == "carry" || mode == "tobed"); } }
     // zasypianie: po klapka albo jeżyka, z nim na legowisko i lulu
     void GoSleep(double nap)
     {
@@ -157,7 +159,7 @@ partial class PetForm
         if (mode == "drag" || mode == "fall") return;
         if (id != null && !Owned(id)) { Say(HasPresent ? "Hm… zajrzyj pod choinkę!" : "Nie mam jeszcze reniferka!", 3); return; }
         if (P.Energy < 12) { Say("Oczka mi się kleją…", 2.5); return; }
-        if (mode == "play" && !solo && (id == null || id == toy) || mode == "fetch" && plan == "play" && (id == null || id == toy)) return;
+        if (mode == "play" && !solo && (id == null || id == toy) || (mode == "fetch" || mode == "rummage" || mode == "carry" && plan == "playnow") && plan.StartsWith("play") && (id == null || id == toy)) return;
         accepted = mode == "ask";
         String next = id ?? (Holds(mode, "") ? toy : PickToy());
         if (!Holds(mode, "") && next != "slipper" && Refuses(P.Fun)) return;

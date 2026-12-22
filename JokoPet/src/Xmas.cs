@@ -18,7 +18,7 @@ partial class PetForm
     void LoadXmas()
     {
         var asm = Assembly.GetExecutingAssembly();
-        foreach (var n in new[] { "hat", "lcd_hat", "toy_tree", "lcd_toy_tree", "toy_tree2", "lcd_toy_tree2", "toy_gift", "lcd_toy_gift" })
+        foreach (var n in new[] { "hat", "lcd_hat", "toy_tree", "lcd_toy_tree", "toy_tree2", "lcd_toy_tree2", "toy_gift", "lcd_toy_gift", "toy_box", "lcd_toy_box" })
             using (var s = asm.GetManifestResourceStream(n + ".png")) using (var b = new Bitmap(s)) src[n] = new Bitmap(b);
         using (var r = new StreamReader(asm.GetManifestResourceStream("heads.txt")))
             for (String l; (l = r.ReadLine()) != null; )
@@ -27,13 +27,7 @@ partial class PetForm
     void MakeXmas(Dictionary<String, double> pos)
     {
         var wa = System.Windows.Forms.Screen.PrimaryScreen.WorkingArea;
-        // pierwszy raz: choinka staje tam, gdzie jest najwięcej wolnego miejsca, a prezent tuż obok
-        double spot = 0.13, room = -1;
-        for (double c = 0.08; c < 0.9; c += 0.04)
-        {
-            double near = Math.Abs(bed.X - wa.Left - wa.Width * c) - 40 * S; foreach (var w in toys) if (Owned(w.Id)) near = Math.Min(near, Math.Abs(w.X - wa.Left - wa.Width * c));
-            if (near > room) { room = near; spot = c; }
-        }
+        double spot = FreeSpot(50); // pierwszy raz: tam, gdzie jest wolne miejsce, a prezent tuż obok
         if (pos.ContainsKey("tree")) spot = pos["tree"];
         tree = new ToyWindow("tree", src["toy_tree"], src["lcd_toy_tree"], dpi) { Blink = src["toy_tree2"], BlinkLcd = src["lcd_toy_tree2"] };
         tree.Put(wa.Left + wa.Width * spot, 0);
@@ -55,7 +49,7 @@ partial class PetForm
     // czapka: osobny rysunek nakładany na główkę, 9 gotowych obrotów co 10 stopni
     void DrawHat(Graphics g, String anim, int f, int s)
     {
-        int[][] h; if (!heads.TryGetValue(anim, out h) || f >= h.Length) return;
+        int[][] h; if (!heads.TryGetValue(anim, out h) || f >= h.Length || h[f][0] < 0) return; // x < 0: główka schowana
         int k = (Math.Max(-60, Math.Min(20, h[f][2])) + 60) / 10;
         g.DrawImage(src[(P.Lcd ? "lcd_" : "") + "hat"], new Rectangle((h[f][0] - FW / 2 - 30) * s, (h[f][1] - 39) * s, 60 * s, 60 * s), k * 60, 0, 60, 60, GraphicsUnit.Pixel);
     }
