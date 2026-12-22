@@ -11,6 +11,7 @@ class ToyWindow : Form
     public bool Held, Dragged;           // Held = Yoko ma ją w pyszczku albo się nią bawi
     public Action<ToyWindow> Thrown, Clicked, Settled;
     public Func<double, int> Lift;       // o ile pikseli wyżej leży, gdy jest na legowisku
+    public Bitmap Blink, BlinkLcd;       // druga klatka (migające światełka)
     readonly Bitmap img, lcd; readonly float dpi; readonly double bounce;
     Canvas cv; int scale; long key; bool moved, moving = true; Point downAt; double gx, gy;
     readonly List<KeyValuePair<double, Point>> track = new List<KeyValuePair<double, Point>>();
@@ -53,9 +54,10 @@ class ToyWindow : Form
     {
         if (cv == null || scale != s) { if (cv != null) cv.Dispose(); cv = new Canvas(img.Width * s, img.Height * s); scale = s; key = 0; }
         int px = (int)Math.Round(X) - cv.Wd / 2, py = (int)Math.Round(Screen.PrimaryScreen.WorkingArea.Bottom + Y) - s - cv.Ht - (Lift == null || Dragged ? 0 : (int)(Lift(X) * Math.Max(0, 1 + Y / (90 * dpi))));
-        long k = 1 + px * 100003L + py * 11L + (retro ? 5 : 0); if (k == key) return; key = k;
+        bool alt = Blink != null && clock.ElapsedMilliseconds / 800 % 2 == 1;
+        long k = 1 + (alt ? 7 : 0) + px * 100003L + py * 11L + (retro ? 5 : 0); if (k == key) return; key = k;
         Px.Sharp(cv.G); cv.G.Clear(Color.Transparent);
-        cv.G.DrawImage(retro ? lcd : img, new Rectangle(0, 0, cv.Wd, cv.Ht), 0, 0, img.Width, img.Height, GraphicsUnit.Pixel);
+        cv.G.DrawImage(alt ? (retro ? BlinkLcd : Blink) : retro ? lcd : img, new Rectangle(0, 0, cv.Wd, cv.Ht), 0, 0, img.Width, img.Height, GraphicsUnit.Pixel);
         cv.Push(Handle, px, py);
     }
 

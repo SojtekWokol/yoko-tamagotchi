@@ -36,6 +36,7 @@ partial class PetForm
         a("zoom", P.Energy > 45 ? 14 * active * m * fr : 0);
         a("carry", P.Fun < 75 && P.Energy > 20 ? T.Social * 0.2 * m * fb : 0);
         a("toy", P.Energy > 20 ? (10 + 14 * active + (100 - P.Fun) * 0.15) * m : 0); // sama bierze zabawkę i się nią zajmuje
+        a("peek", HasPresent && !P.ToysAway ? 6 : 0); // ciekawe, co jest pod choinką
         a("visit", P.B.Step >= 2 ? T.Social * 0.15 * m : 0); // od progu "Przywiązana" sama przychodzi
         a("paw", P.B.Step >= 4 ? 5 : 0);
         a("nap", P.Energy < 85 ? T.Lazy * (DayTime.Night ? 0.9 : DayTime.Evening ? 0.3 : P.Energy < 45 ? 0.25 : 0.04) : 0);
@@ -62,6 +63,7 @@ partial class PetForm
             case "carry": Fetch(PickToy(), "ask"); break;
             case "toy": Fetch(PickToy(), "wander"); break;
             case "ask": Say(toy == "slipper" ? "Mam klapka! Pobawisz się?" : "Pobawisz się?", 4); Mode("ask", 9); break;
+            case "peek": target = Clamp(present.X - (present.X < x ? -1 : 1) * 27 * S); Say(Season.GiftTime ? "Mogę już otworzyć? Kliknij!" : "Co tam jest…?", 3.5); Mode("sniff", 1e9); break;
             case "visit": greetAfter = true; target = Clamp(Cursor.Position.X); Mode("walk", 1e9); break;
             case "greet": case "belly": case "paw": Mode(what, 0); break;
             case "nap": // ufna Yoko woli zasypiać blisko kursora
@@ -159,6 +161,7 @@ partial class PetForm
     {
         if (toy == "slipper") return Loop(modeT, 0, .35, 1, .16, 2, .16, 1, .16, 2, .16, 3, .4, 2, .16, 3, .4, 4, .6);  // skubie i ciągnie futerko
         if (toy == "hedgehog") return Loop(modeT, 0, .3, 1, .25, 2, .2, 3, .12, 4, .12, 3, .12, 4, .12, 3, .12, 4, .12, 5, .6); // potrząsa
+        if (toy == "deer") return Loop(modeT, 0, .35, 1, .25, 2, .13, 3, .13, 2, .13, 3, .13, 2, .13, 3, .13, 4, .3, 5, .7); // potrząsa i podrzuca
         return Loop(modeT, 0, .35, 1, .2, 2, .18, 3, .18, 4, .18, 3, .18, 2, .18, 1, .2, 5, .9);  // macha w górę i w dół
     }
 

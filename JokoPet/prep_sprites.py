@@ -5,7 +5,8 @@ from scipy import ndimage as nd
 os.makedirs('frames', exist_ok=True)
 SHEETS = [t for t in [('gpt/s2_a.png', ['idle','walk','sit','sleep']), ('gpt/s2_b.png', ['eat','play','happy','bath']), ('gpt/s2_c.png', ['sad','dirty','run','pet']), ('gpt/s2_d.png', ['bark','dig','sniff','stretch']), ('gpt/s2_e.png', ['greet','belly','carry','paw']),
     ('gpt/s2_f.png', ['play_slipper','play_hedgehog','play_long','sleep_slipper']), ('gpt/s2_g.png', ['carry_slipper','carry_hedgehog','carry_long','sleep_hedgehog']),
-    ('gpt/s2_h.png', ['treat_sausage','treat_stick','treat_biscuit','treat_carrot'])] if os.path.exists(t[0])]
+    ('gpt/s2_h.png', ['treat_sausage','treat_stick','treat_biscuit','treat_carrot']),
+    ('gpt/s2_i.png', ['play_deer','carry_deer','gift','sleep_deer'])] if os.path.exists(t[0])]
 P = 3; W, H = 96, 84; GROUND = 82      # wielkość piksela w arkuszu i rozmiar klatki
 AIR = {'happy', 'run'}
 out = {}
@@ -118,26 +119,7 @@ lum = arr[..., :3] @ np.array([.3, .59, .11]); yy, xx = np.indices(lum.shape)
 dark = (lum < 118) | ((lum < 158) & ((xx + yy) % 2 == 0))
 lcd = np.zeros_like(arr); lcd[...] = (199, 211, 158, 255); lcd[dark] = (34, 52, 38, 255); lcd[arr[..., 3] == 0] = 0
 icons = '../YokoPlugin/src/Images/'
-# same zabawki i legowisko: zmniejszone do tych samych pikseli co Yoko
-def things(path, sizes):
-    if not os.path.exists(path): return
-    a = np.asarray(Image.open(path).convert('RGBA')); c = a[..., :3].astype(int)
-    light = (c.min(2) > 236) & (c.max(2) - c.min(2) < 9) | (a[..., 3] < 128); bl, bn = nd.label(light)
-    edge = set(np.unique(np.r_[bl[0], bl[-1], bl[:, 0], bl[:, -1]])) - {0}; m = nd.binary_opening(~np.isin(bl, list(edge)), iterations=1)
-    lab, n = nd.label(nd.binary_dilation(m, iterations=3)); ar = nd.sum(m, lab, range(1, n + 1)); sl = nd.find_objects(lab)
-    big = sorted([i for i in np.argsort(-ar)[:len(sizes)]], key=lambda i: sl[i][1].start)
-    for i, (name, w) in zip(big, sizes):
-        q = m & (lab == i + 1); ys, xs = np.where(q); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1; k = (x1 - x0) / w; h = int(round((y1 - y0) / k))
-        o = np.zeros((h, w, 4), np.uint8)
-        for yy in range(h):
-            for xx in range(w):
-                s0 = slice(int(y0 + yy * k), int(y0 + (yy + 1) * k)), slice(int(x0 + xx * k), int(x0 + (xx + 1) * k)); mk = q[s0]
-                if mk.mean() >= .5: p = c[s0][mk]; o[yy, xx, :3] = p[np.abs(p - np.median(p, axis=0)).sum(1).argmin()]; o[yy, xx, 3] = 255
-        op = o[..., 3] > 0; edge1 = op & ~nd.binary_erosion(op); L = o[..., :3].sum(2); o[edge1 & (L > 260), :3] = (62, 44, 62)   # domknięty ciemny obrys
-        Image.fromarray(o).save(f'frames/toy_{name}.png', optimize=True)
-        lu = o[..., :3] @ np.array([.3, .59, .11]); yy, xx = np.indices(lu.shape); dk = (lu < 118) | ((lu < 158) & ((xx + yy) % 2 == 0))
-        z = np.zeros_like(o); z[...] = (199, 211, 158, 255); z[dk] = (34, 52, 38, 255); z[~op] = 0; Image.fromarray(z).save(f'frames/lcd_toy_{name}.png', optimize=True)
-        print('rzecz', name, o.shape[1], 'x', o.shape[0])
+from things import things   # zabawki, legowisko, smaczki; świąteczne rzeczy robi prep_xmas.py
 things('gpt/toys.png', [('slipper', 37), ('hedgehog', 28), ('long', 41), ('ball', 12)])
 things('gpt/bed.png', [('bed', 112)])
 things('gpt/treats.png', [('sausage', 19), ('stick', 26), ('biscuit', 18), ('carrot', 22)])
@@ -149,7 +131,7 @@ hp = Image.fromarray(arr[list(out).index('idle') * H:(list(out).index('idle') + 
 sq = Image.new('RGBA', (q, q), (0, 0, 0, 0)); sq.alpha_composite(hp, ((q - hp.width) // 2, q - hp.height)); big = sq.resize((q * 4, q * 4), 0)
 big.save('pet.ico', sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])
 c = Image.new('RGBA', (arr.shape[1], arr.shape[0]), (90, 130, 170, 255)); c.alpha_composite(Image.fromarray(arr))
-S = 'podglad_'   # podgląd klatek: podglad_f1.png
+S = 'podglad_'
 prev = Image.new('RGBA', (W * 12, H * 11), (90, 130, 170, 255))
 for i in range(len(out)): prev.alpha_composite(Image.fromarray(arr[i * H:(i + 1) * H]), ((i % 2) * W * 6, (i // 2) * H))
 prev.alpha_composite(Image.fromarray(lcd[:H]), (0, H * 10)); prev.alpha_composite(Image.fromarray(lcd[7 * H:8 * H]), (W * 6, H * 10))

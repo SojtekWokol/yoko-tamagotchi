@@ -15,7 +15,7 @@ namespace Loupedeck.YokoPlugin
         public Double Hunger, Fun, Energy, Clean, Progress, Trust;
         public Int32 Level = 1;
         public String Sprite = "idle";
-        public Boolean Running, Sleeping;
+        public Boolean Running, Sleeping, Meeting, Xmas;
     }
 
     internal static class PetLink
@@ -38,7 +38,7 @@ namespace Loupedeck.YokoPlugin
                 var p = read.Result.Split(';');
                 if (p.Length < 7) return true;
                 Double N(Int32 i) => Double.TryParse(p[i], NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0;
-                State = new PetState { Hunger = N(0), Fun = N(1), Energy = N(2), Clean = N(3), Level = (Int32)N(4), Progress = N(5), Sprite = p[6], Running = true, Trust = p.Length > 8 ? N(8) : 0, Sleeping = p.Length > 9 && p[9].Trim() == "1" };
+                State = new PetState { Hunger = N(0), Fun = N(1), Energy = N(2), Clean = N(3), Level = (Int32)N(4), Progress = N(5), Sprite = p[6], Running = true, Trust = p.Length > 8 ? N(8) : 0, Sleeping = p.Length > 9 && p[9].Trim() == "1", Meeting = p.Length > 10 && p[10].Trim() == "1", Xmas = p.Length > 11 && p[11].Trim() == "1" };
                 return true;
             }
             catch (Exception)
@@ -53,6 +53,7 @@ namespace Loupedeck.YokoPlugin
         {
             Upgrade();
             if (Ask(cmd, 400)) return;
+            if (cmd == "meet") return; // nie ma kogo chować
             try
             {
                 var exe = YokoApp.PrepareExe("JokoPet");
@@ -84,8 +85,8 @@ namespace Loupedeck.YokoPlugin
         public static readonly (String id, String name, String sprite, Int32 frame)[] Items =
         {
             ("feed", "Nakarm", "eat", 2), ("play", "Baw się", "play", 5), ("bath", "Kąpiel", "bath", 3),
-            ("sleep", "Drzemka", "sleep", 4), ("call", "Zawołaj", "run", 0), ("hide", "Schowaj / pokaż", "sit", 0), ("skin", "Styl LCD", "idle", 0),
-            ("play:slipper", "Klapek", "play_slipper", 3), ("play:hedgehog", "Jeżyk", "play_hedgehog", 5), ("play:long", "Długi jeż", "play_long", 2), ("play:ball", "Piłka", "play", 3), ("toys", "Schowaj / rozłóż", "carry_slipper", 2),
+            ("sleep", "Drzemka", "sleep", 4), ("call", "Zawołaj", "run", 0), ("hide", "Schowaj / pokaż", "sit", 0), ("skin", "Styl LCD", "idle", 0), ("meet", "Spotkanie", "", 0), ("xmas", "Święta", "xmas", 0), ("gift", "Prezent", "gift", 5),
+            ("play:slipper", "Klapek", "play_slipper", 3), ("play:hedgehog", "Jeżyk", "play_hedgehog", 5), ("play:long", "Długi jeż", "play_long", 2), ("play:ball", "Piłka", "play", 3), ("play:deer", "Reniferek", "play_deer", 5), ("toys", "Schowaj / rozłóż", "carry_slipper", 2),
             ("treat:sausage", "Serdelek", "treat_sausage", 2), ("treat:stick", "Kabanos", "treat_stick", 2), ("treat:biscuit", "Ciasteczko", "treat_biscuit", 2), ("treat:carrot", "Marchewka", "treat_carrot", 2),
         };
 
@@ -114,9 +115,11 @@ namespace Loupedeck.YokoPlugin
 
         public static BitmapImage Draw(PluginImageSize size, String sprite, Int32 frame, Double bar)
         {
+            if (sprite == "") return YokoApp.Icon(State.Meeting ? "stat_meet_on" : "stat_meet", size);
             using var bb = new BitmapBuilder(size);
             bb.Clear(BitmapColor.Black);
-            bb.SetBackgroundImage(PluginResources.ReadImage($"pet_{sprite}_{frame}.png"), true);
+            var name = sprite == "xmas" ? $"xpet_idle_{frame}.png" : State.Xmas ? $"xpet_{sprite}_{frame}.png" : $"pet_{sprite}_{frame}.png";
+            bb.SetBackgroundImage(PluginResources.ReadImage(name), true);
             if (bar >= 0)
             {
                 Int32 w = bb.Width, h = bb.Height, x = w / 10, bw = w - 2 * x, bh = Math.Max(4, h / 14), y = h / 16;
@@ -180,7 +183,7 @@ namespace Loupedeck.YokoPlugin
                 if (this._tick % 3 == 1) PetLink.Ask("state", 50);
                 var s = PetLink.State;
                 this._changed("pet");
-                var now = $"{(Int32)s.Hunger };{(Int32)s.Fun };{(Int32)s.Energy };{(Int32)s.Clean};{(Int32)s.Trust};{s.Sleeping};{s.Level};{s.Running}";
+                var now = $"{(Int32)s.Hunger };{(Int32)s.Fun };{(Int32)s.Energy };{(Int32)s.Clean};{(Int32)s.Trust};{s.Sleeping};{s.Level};{s.Running};{s.Meeting};{s.Xmas}";
                 if (now != this._last)
                 {
                     this._last = now;
@@ -196,6 +199,7 @@ namespace Loupedeck.YokoPlugin
         {
             if (id == "pet") return PetLink.State.Running ? $"Yoko, poz. {PetLink.State.Level}" : "Obudź Yoko";
             if (id == "sleep" && PetLink.State.Sleeping) return "Obudź";
+            if (id == "meet" && PetLink.State.Meeting) return "Wróć";
             foreach (var i in PetLink.Items) if (i.id == id) return i.name;
             foreach (var i in PetLink.Stats) if ("stat:" + i.id == id) return i.name;
             return id;
@@ -209,7 +213,7 @@ namespace Loupedeck.YokoPlugin
                 var frame = !s.Running ? 4 : s.Sprite switch
                 {
                     "sleep" => 4 + this._tick / 3 % 2,
-                    "sleep_slipper" or "sleep_hedgehog" => this._tick / 3 % 2 * 4,
+                    "sleep_slipper" or "sleep_hedgehog" or "sleep_deer" => this._tick / 3 % 2 * 4,
                     "idle" => this._tick % 8 == 7 ? 1 : 0,
                     "sit" => this._tick % 8 == 7 ? 5 : 4,
                     _ => this._tick % 6,
@@ -225,13 +229,13 @@ namespace Loupedeck.YokoPlugin
     // Osobny folder "Yoko Tamagotchi". Ekran stanu (3x3, lewy górny róg zajmuje przycisk powrotu):
     //   [powrót]  Yoko     Brzuszek
     //   Humor     Energia  Czystość
-    //   Więź      Akcje    Schowaj
+    //   Więź      Akcje    Spotkanie
     // "Akcje" otwiera podmenu z opieką, a w nim "Smaczki" i "Zabawki".
     public class YokoFolder : PluginDynamicFolder
     {
-        private static readonly String[] Main = { "pet", "stat:hunger", "stat:fun", "stat:energy", "stat:clean", "stat:bond", "menu:actions", "hide" };
-        private static readonly String[] Actions = { "menu:back", "feed", "menu:treats", "menu:toys", "sleep", "bath", "pet", "call", "skin" };
-        private static readonly String[] Toys = { "menu:actions", "play:slipper", "play:hedgehog", "play:long", "play:ball", "toys" };
+        private static readonly String[] Main = { "pet", "stat:hunger", "stat:fun", "stat:energy", "stat:clean", "stat:bond", "menu:actions", "meet" };
+        private static readonly String[] Actions = { "menu:back", "feed", "menu:treats", "menu:toys", "sleep", "bath", "pet", "call", "skin", "hide", "xmas", "gift" };
+        private static readonly String[] Toys = { "menu:actions", "play:slipper", "play:hedgehog", "play:long", "play:ball", "play:deer", "toys" };
         private static readonly String[] Treats = { "menu:actions", "treat:sausage", "treat:stick", "treat:biscuit", "treat:carrot" };
         private readonly PetMenu _menu;
         private String _page = "menu:back";

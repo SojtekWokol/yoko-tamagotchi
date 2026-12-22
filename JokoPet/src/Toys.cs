@@ -15,20 +15,21 @@ partial class PetForm
         new Toy { Id = "hedgehog", Name = "Jeżyk", Cheer = "Jeżyk!", Weight = 20 },
         new Toy { Id = "long", Name = "Długi jeż", Cheer = "Dłuuugi jeż!", Weight = 18 },
         new Toy { Id = "ball", Name = "Piłka", Cheer = "Piłka!", Weight = 12 },
+        new Toy { Id = "deer", Name = "Reniferek", Cheer = "Reniferek!", Weight = 20 }, // z prezentu pod choinką
     };
     String toy = "slipper", sleepToy = "";
 
     String PickToy()
     {
-        double sum = 0; foreach (var k in Toys) sum += k.Weight;
-        double r = rnd.NextDouble() * sum; foreach (var k in Toys) if ((r -= k.Weight) < 0) return k.Id;
+        double sum = 0; foreach (var k in Toys) if (Owned(k.Id)) sum += k.Weight;
+        double r = rnd.NextDouble() * sum; foreach (var k in Toys) if (Owned(k.Id) && (r -= k.Weight) < 0) return k.Id;
         return "slipper";
     }
     static Toy FindToy(String id) { foreach (var k in Toys) if (k.Id == id) return k; return null; }
     String With(String anim) { return toy == "ball" ? anim : anim + "_" + toy; }
 
     // z czym zasypia: najczęściej z głową na klapku
-    String PickSleepToy() { double r = rnd.NextDouble(); return r < 0.5 ? "slipper" : r < 0.75 ? "hedgehog" : ""; }
+    String PickSleepToy() { double r = rnd.NextDouble(); if (P.Deer && r > 0.8) return "deer"; return r < 0.45 ? "slipper" : r < 0.7 ? "hedgehog" : ""; }
 
     // ---- zabawki i legowisko na pulpicie ----
     ToyWindow bed;
@@ -51,22 +52,24 @@ partial class PetForm
         bed = new ToyWindow("bed", src["toy_bed"], src["lcd_toy_bed"], dpi);
         bed.Put(wa.Left + wa.Width * (pos.ContainsKey("bed") ? pos["bed"] : 0.88), 0);
         bed.Clicked = delegate { Exec("nap"); }; bed.Settled = delegate { KeepPositions(); };
+        MakeXmas(pos);
     }
     void KeepPositions()
     {
         var wa = Screen.PrimaryScreen.WorkingArea; var l = new List<String>();
-        foreach (var w in new List<ToyWindow>(toys) { bed }) l.Add(w.Id + ":" + ((w.X - wa.Left) / wa.Width).ToString("0.####", CultureInfo.InvariantCulture));
+        foreach (var w in new List<ToyWindow>(toys) { bed, tree, present }) l.Add(w.Id + ":" + ((w.X - wa.Left) / wa.Width).ToString("0.####", CultureInfo.InvariantCulture));
         P.ToyPos = String.Join(",", l);
     }
     void ShowToys()
     {
-        bool on = !(hiddenByUser || hiddenByGame || P.ToysAway);
-        foreach (var w in toys) { bool v = on && !w.Held; if (w.Visible != v) w.Visible = v; }
-        if (bed.Visible != on) bed.Visible = on;
-        foreach (var w in treats) { bool v = !(hiddenByUser || hiddenByGame); if (w.Visible != v) w.Visible = v; }
+        bool on = !(Away || P.ToysAway), xt = on && Xmas, xp = on && HasPresent && mode != "gift";
+        if (tree.Visible != xt) tree.Visible = xt; if (present.Visible != xp) present.Visible = xp; W.Raise(tree);
+        foreach (var w in toys) { bool v = on && !w.Held && Owned(w.Id); if (w.Visible != v) w.Visible = v; }
+        if (bed.Visible != on) bed.Visible = on; W.Raise(bed); W.Raise(present);
+        foreach (var w in treats) { bool v = !Away; if (w.Visible != v) w.Visible = v; }
         foreach (var w in toys) W.Raise(w); foreach (var w in treats) W.Raise(w); W.Raise(this); // legowisko pod spodem, Yoko na samej górze
     }
-    List<ToyWindow> AllThings() { var l = new List<ToyWindow>(toys) { bed }; l.AddRange(treats); return l; }
+    List<ToyWindow> AllThings() { var l = new List<ToyWindow>(toys) { bed, tree, present }; l.AddRange(treats); return l; }
     bool HasBed { get { return !P.ToysAway && !bed.Dragged; } }
     // miękkie futro: kto wejdzie na legowisko, stoi trochę wyżej
     int LiftAt(double px)
@@ -74,7 +77,7 @@ partial class PetForm
         if (P.ToysAway || bed.Dragged || bed.Y < -2) return 0;
         double edge = bed.ImgWidth * S / 2.0 - Math.Abs(px - bed.X); return (int)(Math.Max(0, Math.Min(1, edge / (16.0 * S))) * 9 * S);
     }
-    bool ToysMoving { get { if (bed.Visible && bed.Moving) return true; foreach (var w in treats) if (w.Visible && w.Moving) return true; foreach (var w in toys) if (w.Visible && w.Moving) return true; return false; } }
+    bool ToysMoving { get { if (bed.Visible && bed.Moving || tree.Visible && tree.Moving || present.Visible && present.Moving) return true; foreach (var w in treats) if (w.Visible && w.Moving) return true; foreach (var w in toys) if (w.Visible && w.Moving) return true; return false; } }
 
     static bool Holds(String m, String withToy) { return m == "play" || m == "carry" || m == "ask" || m == "sleep" && withToy != ""; }
     // zabawka znika z pulpitu, bo jest na rysunku Yoko
@@ -152,6 +155,7 @@ partial class PetForm
     void Play(String id)
     {
         if (mode == "drag" || mode == "fall") return;
+        if (id != null && !Owned(id)) { Say(HasPresent ? "Hm… zajrzyj pod choinkę!" : "Nie mam jeszcze reniferka!", 3); return; }
         if (P.Energy < 12) { Say("Oczka mi się kleją…", 2.5); return; }
         if (mode == "play" && !solo && (id == null || id == toy) || mode == "fetch" && plan == "play" && (id == null || id == toy)) return;
         accepted = mode == "ask";

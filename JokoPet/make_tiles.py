@@ -9,17 +9,35 @@ ART = {
  'bond':   ['..######..', '.#yyyyyy#.', '#yyyyyyyy#', '#yppyyppy#', '#yppppppy#', '#yppppppy#', '#yyppppyy#', '#yyyppyyy#', '.#yyyyyy#.', '..######..'],
  'energy': ['....####', '...#yy#.', '..#yy#..', '.#yy####', '#yyyyyo#', '####yo#.', '..#yo#..', '.#yo#...', '.#o#....', '.##.....'],
  'clean':  ['....#....', '...#b#...', '...#b#...', '..#bbb#..', '.#bwbbb#.', '.#wbbbb#.', '#bwbbbbB#', '#bbbbbBB#', '.#bbbBB#.', '..#####..'],
+ 'meet':   ['############', '#BBBBBBBBBB#', '#BwwBBBBwwB#', '#BwwBBBBwwB#', '#BBBBBBBBBB#', '#BwwwBBwwwB#', '#BwwwBBwwwB#', '############', '.....##.....', '...######...'],
  'act':    ['.##.##.##.', '#tt#tt#tt#', '#tt#tt#tt#', '.##.##.##.', '..######..', '.#tttttt#.', '#tttttttt#', '#tttttttt#', '.#tt##tt#.', '..##..##..'],
 }
-LABEL = {'bond': 'Więź', 'hunger': 'Brzuszek', 'fun': 'Humor', 'energy': 'Energia', 'clean': 'Czystość', 'act': 'Akcje'}
+LABEL = {'bond': 'Więź', 'hunger': 'Brzuszek', 'fun': 'Humor', 'energy': 'Energia', 'clean': 'Czystość', 'act': 'Akcje', 'meet': 'Spotkanie'}
+BIG = ('act', 'meet')
 f = ImageFont.truetype('C:/Windows/Fonts/tahomabd.ttf', 17)
 for n, a in ART.items():
     w, h = max(map(len, a)), len(a); s = Image.new('RGBA', (w, h))
     for y, row in enumerate(a):
         for x, c in enumerate(row):
             if c != '.': s.putpixel((x, y), C[c] + (255,))
-    k = 6 if n == 'act' else 4; s = s.resize((w * k, h * k), 0)
+    k = 6 if n in BIG else 4; s = s.resize((w * k, h * k), 0)
     im = Image.new('RGBA', (116, 116), (0, 0, 0, 255)); d = ImageDraw.Draw(im)
-    im.alpha_composite(s, (58 - s.width // 2, 12) if n == 'act' else (31 - s.width // 2, 29 - s.height // 2 + 3))
-    d.text((58, 72 if n != 'act' else 94), LABEL[n], font=f, fill=(255, 246, 230), anchor='mm')
+    im.alpha_composite(s, (58 - s.width // 2, 12) if n in BIG else (31 - s.width // 2, 29 - s.height // 2 + 3))
+    d.text((58, 72 if n not in BIG else 94), LABEL[n], font=f, fill=(255, 246, 230), anchor='mm')
     im.convert('RGB').save(OUT + f'stat_{n}.png')
+
+# trwa spotkanie: ten sam kafelek na zielono, z podpisem "Wróć"
+im = Image.open(OUT + 'stat_meet.png').convert('RGBA'); d = ImageDraw.Draw(im); d.rectangle((0, 82, 115, 115), fill=(0, 0, 0, 255)); d.text((58, 94), 'Wróć', font=f, fill=(126, 210, 112), anchor='mm')
+px = im.load()
+for y in range(82):
+    for x in range(116):
+        if px[x, y][:3] == C['B']: px[x, y] = (84, 160, 84, 255)
+im.convert('RGB').save(OUT + 'stat_meet_on.png')
+# Yoko w czapce: te same obrazki co pet_*, tylko na święta
+R2 = R + '/frames/'; hat = Image.open(R2 + 'hat.png').convert('RGBA')
+for l in open(R2 + 'heads.txt'):
+    n, v = l.strip().split('='); a = Image.open(R2 + n + '.png').convert('RGBA')
+    for i, q in enumerate(v.split(';')):
+        x, y, g = map(int, q.split(',')); k = (max(-60, min(20, g)) + 60) // 10; big = Image.new('RGBA', (176, 176)); big.alpha_composite(a.crop((i * 96, 0, i * 96 + 96, 84)), (40, 48))
+        big.alpha_composite(hat.crop((k * 60, 0, k * 60 + 60, 60)), (40 + x - 30, 48 + y - 39)); ic = Image.new('RGBA', (116, 116), (0, 0, 0, 255)); ic.alpha_composite(big.crop((30, 40, 146, 156)))
+        ic.convert('RGB').save(f'{OUT}xpet_{n}_{i}.png', optimize=True)
