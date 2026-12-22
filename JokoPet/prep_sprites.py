@@ -4,7 +4,8 @@ import numpy as np, os
 from scipy import ndimage as nd
 os.makedirs('frames', exist_ok=True)
 SHEETS = [t for t in [('gpt/s2_a.png', ['idle','walk','sit','sleep']), ('gpt/s2_b.png', ['eat','play','happy','bath']), ('gpt/s2_c.png', ['sad','dirty','run','pet']), ('gpt/s2_d.png', ['bark','dig','sniff','stretch']), ('gpt/s2_e.png', ['greet','belly','carry','paw']),
-    ('gpt/s2_f.png', ['play_slipper','play_hedgehog','play_long','sleep_slipper']), ('gpt/s2_g.png', ['carry_slipper','carry_hedgehog','carry_long','sleep_hedgehog'])] if os.path.exists(t[0])]
+    ('gpt/s2_f.png', ['play_slipper','play_hedgehog','play_long','sleep_slipper']), ('gpt/s2_g.png', ['carry_slipper','carry_hedgehog','carry_long','sleep_hedgehog']),
+    ('gpt/s2_h.png', ['treat_sausage','treat_stick','treat_biscuit','treat_carrot'])] if os.path.exists(t[0])]
 P = 3; W, H = 96, 84; GROUND = 82      # wielkość piksela w arkuszu i rozmiar klatki
 AIR = {'happy', 'run'}
 out = {}
@@ -139,6 +140,7 @@ def things(path, sizes):
         print('rzecz', name, o.shape[1], 'x', o.shape[0])
 things('gpt/toys.png', [('slipper', 37), ('hedgehog', 28), ('long', 41), ('ball', 12)])
 things('gpt/bed.png', [('bed', 112)])
+things('gpt/treats.png', [('sausage', 19), ('stick', 26), ('biscuit', 18), ('carrot', 22)])
 for i, n in enumerate(out):
     for pre, src in (('', arr), ('lcd_', lcd)): Image.fromarray(src[i * H:(i + 1) * H]).save(f'frames/{pre}{n}.png', optimize=True)
     for f in range(6):   # ikonki keypada 116x116, na dole miejsce na pasek

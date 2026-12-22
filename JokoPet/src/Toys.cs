@@ -63,8 +63,10 @@ partial class PetForm
         bool on = !(hiddenByUser || hiddenByGame || P.ToysAway);
         foreach (var w in toys) { bool v = on && !w.Held; if (w.Visible != v) w.Visible = v; }
         if (bed.Visible != on) bed.Visible = on;
-        foreach (var w in toys) W.Raise(w); W.Raise(this); // legowisko pod spodem, Yoko na samej górze
+        foreach (var w in treats) { bool v = !(hiddenByUser || hiddenByGame); if (w.Visible != v) w.Visible = v; }
+        foreach (var w in toys) W.Raise(w); foreach (var w in treats) W.Raise(w); W.Raise(this); // legowisko pod spodem, Yoko na samej górze
     }
+    List<ToyWindow> AllThings() { var l = new List<ToyWindow>(toys) { bed }; l.AddRange(treats); return l; }
     bool HasBed { get { return !P.ToysAway && !bed.Dragged; } }
     // miękkie futro: kto wejdzie na legowisko, stoi trochę wyżej
     int LiftAt(double px)
@@ -72,7 +74,7 @@ partial class PetForm
         if (P.ToysAway || bed.Dragged || bed.Y < -2) return 0;
         double edge = bed.ImgWidth * S / 2.0 - Math.Abs(px - bed.X); return (int)(Math.Max(0, Math.Min(1, edge / (16.0 * S))) * 9 * S);
     }
-    bool ToysMoving { get { if (bed.Visible && bed.Moving) return true; foreach (var w in toys) if (w.Visible && w.Moving) return true; return false; } }
+    bool ToysMoving { get { if (bed.Visible && bed.Moving) return true; foreach (var w in treats) if (w.Visible && w.Moving) return true; foreach (var w in toys) if (w.Visible && w.Moving) return true; return false; } }
 
     static bool Holds(String m, String withToy) { return m == "play" || m == "carry" || m == "ask" || m == "sleep" && withToy != ""; }
     // zabawka znika z pulpitu, bo jest na rysunku Yoko

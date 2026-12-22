@@ -8,6 +8,7 @@ Pobierz `JokoPet.exe` z zakładki **Releases** i uruchom. Nie wymaga instalacji 
 
 - Lewy klik głaszcze, przeciąganie przenosi, prawy klik otwiera kartę ze stanem.
 - Zabawki leżą na pulpicie: niebieski klapek z futerkiem (ulubiony), jeżyk, długi jeż i piłka. Yoko sama je bierze i nosi. Można je przeciągać i rzucać (przyniesie), a kliknięcie zaprasza ją do zabawy.
+- Smaczki: serdelek, kabanos, ciasteczko i marchewka. Spadają przy kursorze, a Yoko biegnie je zjeść. Wybór w menu ikonki przy zegarze → „Smaczek” albo na keypadzie.
 - Szare włochate legowisko: chodzi tam spać i znosi zabawki. Można je przestawić, a kliknięcie wysyła Yoko spać.
 - Zabawki i legowisko można schować z menu ikonki przy zegarze.
 - Ikonka przy zegarze: karmienie, zabawa, kąpiel, sen, styl LCD, „Uruchamiaj z Windows”.

@@ -86,9 +86,10 @@ namespace Loupedeck.YokoPlugin
             ("feed", "Nakarm", "eat", 2), ("play", "Baw się", "play", 5), ("bath", "Kąpiel", "bath", 3),
             ("sleep", "Drzemka", "sleep", 4), ("call", "Zawołaj", "run", 0), ("hide", "Schowaj / pokaż", "sit", 0), ("skin", "Styl LCD", "idle", 0),
             ("play:slipper", "Klapek", "play_slipper", 3), ("play:hedgehog", "Jeżyk", "play_hedgehog", 5), ("play:long", "Długi jeż", "play_long", 2), ("play:ball", "Piłka", "play", 3), ("toys", "Schowaj / rozłóż", "carry_slipper", 2),
+            ("treat:sausage", "Serdelek", "treat_sausage", 2), ("treat:stick", "Kabanos", "treat_stick", 2), ("treat:biscuit", "Ciasteczko", "treat_biscuit", 2), ("treat:carrot", "Marchewka", "treat_carrot", 2),
         };
 
-        public static Double Stat(String id, PetState s) => id switch { "feed" => s.Hunger, "play" => s.Fun, "bath" => s.Clean, "sleep" or "nap" => s.Energy, "pet" => s.Trust, _ => id.StartsWith("play:") ? s.Fun : -1 };
+        public static Double Stat(String id, PetState s) => id switch { "feed" => s.Hunger, "play" => s.Fun, "bath" => s.Clean, "sleep" or "nap" => s.Energy, "pet" => s.Trust, _ => id.StartsWith("play:") ? s.Fun : id.StartsWith("treat:") ? s.Hunger : -1 };
 
         // Kafelki stanu: id, wartość; naciśnięcie robi to, co podnosi dany wskaźnik
         public static readonly (String id, String name, String action)[] Stats =
@@ -225,12 +226,13 @@ namespace Loupedeck.YokoPlugin
     //   [powrót]  Yoko     Brzuszek
     //   Humor     Energia  Czystość
     //   Więź      Akcje    Schowaj
-    // "Akcje" otwiera podmenu z opieką, a w nim "Zabawki" wybór zabawki.
+    // "Akcje" otwiera podmenu z opieką, a w nim "Smaczki" i "Zabawki".
     public class YokoFolder : PluginDynamicFolder
     {
         private static readonly String[] Main = { "pet", "stat:hunger", "stat:fun", "stat:energy", "stat:clean", "stat:bond", "menu:actions", "hide" };
-        private static readonly String[] Actions = { "menu:back", "feed", "menu:toys", "sleep", "bath", "pet", "call", "skin" };
+        private static readonly String[] Actions = { "menu:back", "feed", "menu:treats", "menu:toys", "sleep", "bath", "pet", "call", "skin" };
         private static readonly String[] Toys = { "menu:actions", "play:slipper", "play:hedgehog", "play:long", "play:ball", "toys" };
+        private static readonly String[] Treats = { "menu:actions", "treat:sausage", "treat:stick", "treat:biscuit", "treat:carrot" };
         private readonly PetMenu _menu;
         private String _page = "menu:back";
 
@@ -254,7 +256,7 @@ namespace Loupedeck.YokoPlugin
 
         public override IEnumerable<String> GetButtonPressActionNames(DeviceType deviceType)
         {
-            foreach (var id in this._page == "menu:actions" ? Actions : this._page == "menu:toys" ? Toys : Main) yield return this.CreateCommandName(id);
+            foreach (var id in this._page == "menu:actions" ? Actions : this._page == "menu:toys" ? Toys : this._page == "menu:treats" ? Treats : Main) yield return this.CreateCommandName(id);
         }
 
         public override BitmapImage GetButtonImage(PluginImageSize imageSize) => PetLink.Draw(imageSize, "sit", 4, -1);
@@ -263,14 +265,16 @@ namespace Loupedeck.YokoPlugin
         {
             "menu:actions" => "Akcje",
             "menu:toys" => "Zabawki",
+            "menu:treats" => "Smaczki",
             "menu:back" => "Stan Yoko",
             _ => PetMenu.Name(actionParameter),
         };
 
         public override BitmapImage GetCommandImage(String actionParameter, PluginImageSize imageSize) => actionParameter switch
         {
-            "menu:actions" => YokoApp.Icon(this._page == "menu:toys" ? "back" : "stat_act", imageSize),
+            "menu:actions" => YokoApp.Icon(this._page is "menu:toys" or "menu:treats" ? "back" : "stat_act", imageSize),
             "menu:toys" => PetLink.Draw(imageSize, "carry_slipper", 0, -1),
+            "menu:treats" => PetLink.Draw(imageSize, "treat_sausage", 1, -1),
             "menu:back" => YokoApp.Icon("back", imageSize),
             _ => this._menu.Image(actionParameter, imageSize),
         };
