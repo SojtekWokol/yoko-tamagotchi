@@ -1,0 +1,391 @@
+// Okno pieska: polecenia, ruch, animacje, mysz, potok dla keypada
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Drawing.Text;
+using System.Globalization;
+using System.IO;
+using System.IO.Pipes;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+partial class PetForm : Form
+{
+    public readonly Pet P;
+    readonly bool debug;
+    readonly float dpi;
+    readonly Random rnd = new Random();
+    readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 33 };
+    readonly Stopwatch clock = Stopwatch.StartNew();
+    readonly NotifyIcon tray = new NotifyIcon();
+    readonly Dictionary<String, Bitmap> src = new Dictionary<String, Bitmap>();
+    readonly List<Particle> parts = new List<Particle>();
+    Canvas cv; Card card; ToolStripMenuItem miHide, miAuto;
+
+    String mode = "idle"; double modeT = 0, modeLen = 4;      // idle, walk, eat, play, bath, happy, sleep, drag, fall
+    double x, y, vy, target; bool left, sit; double t;     // x = środek, y = wysokość łap nad ziemią (<0 = w górze)
+    double lastTime, saveT, fullT, sayT, needT = 20, partT; String say; int drawnS = -1; long drawnKey; Bitmap bubble; String bubbleFor;
+    bool hiddenByUser, hiddenByGame, moved; Point downAt; double grabDx, grabDy;
+    static readonly String[] Anims = { "idle", "walk", "sit", "sleep", "eat", "play", "happy", "bath", "sad", "dirty", "run", "pet", "bark", "dig", "sniff", "stretch", "greet", "belly", "carry", "paw" };
+    const int FW = 96, FH = 84, FG = 82; // rozmiar klatki i linia łap
+    const String RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
+    public PetForm(Pet p, bool dbg)
+    {
+        P = p; debug = dbg;
+        using (var g = Graphics.FromHwnd(IntPtr.Zero)) dpi = g.DpiX / 96f;
+        FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; TopMost = true; Text = "JokoPet"; Cursor = Cursors.Hand;
+        var asm = Assembly.GetExecutingAssembly();
+        foreach (var n0 in Anims) foreach (var n in new[] { n0, "lcd_" + n0 })
+            using (var s = asm.GetManifestResourceStream(n + ".png")) using (var b = new Bitmap(s)) src[n] = new Bitmap(b);
+        var wa = Screen.PrimaryScreen.WorkingArea;
+        x = wa.Left + wa.Width * 0.7;
+        if (P.Sleeping) Mode("sleep", 1e9);
+        BuildTray();
+        timer.Tick += delegate { Tick(); };
+    }
+
+    protected override CreateParams CreateParams
+    { get { var c = base.CreateParams; c.ExStyle |= 0x80000 | 0x80 | 0x08000000 | 0x8; return c; } } // LAYERED | TOOLWINDOW | NOACTIVATE | TOPMOST
+    protected override bool ShowWithoutActivation { get { return true; } }
+
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        lastTime = clock.Elapsed.TotalSeconds; timer.Start();
+        Say(P.Hunger < 30 ? "Hau! Micha pusta…" : DayTime.Night ? "Uaaa… jeszcze nie śpisz?" : DayTime.Morning ? "Hau! Dzień dobry!" : "Hau! Jestem!", 3);
+        Welcome(P.AwayHours); P.Save(); // zapis od razu, żeby ponowne włączenie nie witało drugi raz
+        var th = new Thread(PipeLoop) { IsBackground = true }; th.Start();
+    }
+
+    void BuildTray()
+    {
+        tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); tray.Text = "Piesek Yoko"; tray.Visible = true;
+        var m = new ContextMenuStrip();
+        m.Items.Add("Nakarm", null, delegate { Exec("feed"); });
+        m.Items.Add("Baw się", null, delegate { Exec("play"); });
+        m.Items.Add("Wykąp", null, delegate { Exec("bath"); });
+        var sl = m.Items.Add("Uśpij", null, delegate { Exec("sleep"); });
+        m.Items.Add("Zawołaj do kursora", null, delegate { Exec("call"); });
+        m.Items.Add(new ToolStripSeparator());
+        miHide = new ToolStripMenuItem("Schowaj pieska", null, delegate { Exec("hide"); }); m.Items.Add(miHide);
+        miAuto = new ToolStripMenuItem("Uruchamiaj z Windows", null, delegate
+        {
+            using (var k = Registry.CurrentUser.CreateSubKey(RunKey))
+                if (k.GetValue("JokoPet") == null) k.SetValue("JokoPet", "\"" + Application.ExecutablePath + "\""); else k.DeleteValue("JokoPet", false);
+        });
+        var miLcd = new ToolStripMenuItem("Styl retro LCD", null, delegate { Exec("skin"); }); m.Items.Add(miLcd);
+        m.Items.Add(miAuto);
+        m.Items.Add("Zamknij", null, delegate { Exec("quit"); });
+        m.Opening += delegate
+        {
+            miLcd.Checked = P.Lcd;
+            sl.Text = P.Sleeping ? "Obudź" : "Uśpij"; miHide.Text = hiddenByUser ? "Pokaż pieska" : "Schowaj pieska";
+            using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) miAuto.Checked = k != null && k.GetValue("JokoPet") != null;
+        };
+        tray.ContextMenuStrip = m;
+        tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) { if (hiddenByUser) Exec("hide"); else Exec("call"); } };
+    }
+
+    // ---- polecenia (karta, zasobnik, keypad) ----
+    public void Exec(String cmd)
+    {
+        bool busy = mode == "drag" || mode == "fall";
+        switch (cmd)
+        {
+            case "show": if (hiddenByUser) Exec("hide"); break;
+            case "hide": hiddenByUser = !hiddenByUser; if (hiddenByUser && card != null) card.Close(); ApplyVisible(); break;
+            case "skin": P.Lcd = !P.Lcd; break;
+            case "quit": P.Save(); tray.Visible = false; Application.Exit(); break;
+            case "feed":
+                if (busy) break; Wake(); // karmienia nigdy nie odmawia
+                if (P.Hunger >= 96) { Say("Uff, brzuszek pełny!", 2.5); break; }
+                if (mode != "eat") { if (P.Hunger < 70) Good("feed"); Reward(P.Hunger); Mode("eat", 6); } break;
+            case "play":
+                if (busy) break;
+                if (P.Energy < 12) { Say("Oczka mi się kleją…", 2.5); break; }
+                accepted = mode == "ask";
+                if (mode != "play" && mode != "ask" && Refuses(P.Fun)) break;
+                Wake(); if (mode != "play") { Reward(P.Fun); Mode("play", 7); } break;
+            case "bath":
+                if (busy) break; Wake();
+                if (P.Clean >= 96) { Say("Przecież lśnię!", 2.5); break; }
+                if (mode != "bath") { Reward(P.Clean); Mode("bath", 7); } break;
+            case "sleep":
+                if (busy) break;
+                if (P.Sleeping) { Wake(); Say("Uaaa… dzień dobry!", 2.5); }
+                else if (P.Energy >= 97) Say("Nie chce mi się spać!", 2.5);
+                else { P.Sleeping = true; napT = 0; Mode("sleep", 1e9); }
+                break;
+            case "pet": Stroke(); break;
+            case "call":
+                if (hiddenByUser) Exec("hide");
+                if (busy || Refuses(P.Fun)) break; Wake(); zoom = 0;
+                target = Clamp(Cursor.Position.X); called = true; Mode("run", 1e9); break;
+            case "nap": // kafelek Energia: usypia, ale nigdy nie budzi
+                if (P.Sleeping) Say("Zzz… " + (int)P.Energy + "%", 2); else Exec("sleep"); break;
+            default:
+                if (debug && cmd == "card") ShowCard();
+                if (debug && cmd == "sim") Simulate();
+                if (debug && cmd.StartsWith("do:")) { P.Sleeping = false; Start(cmd.Substring(3)); }
+                if (debug && cmd.StartsWith("set:"))
+                {
+                    var a = cmd.Substring(4).Split('='); double v = double.Parse(a[1], CultureInfo.InvariantCulture);
+                    if (a[0] == "hunger") P.Hunger = v; if (a[0] == "fun") P.Fun = v; if (a[0] == "energy") P.Energy = v; if (a[0] == "clean") P.Clean = v; if (a[0] == "xp") P.Xp = v;
+                    if (a[0] == "hours") P.Advance(v); if (a[0] == "hour") DayTime.Force = (int)v; P.T.Set(a[0], v); if (a[0] == "trust") P.B.Trust = v; if (a[0] == "away") Welcome(v);
+                }
+                break;
+        }
+        if (cmd != "state" && cmd != "quit") P.Save();
+    }
+
+    // doświadczenie tylko za spełnianie prawdziwych potrzeb – nie da się nabijać klikaniem
+    void Reward(double stat) { int l = P.Level; P.Xp += Math.Max(0, 90 - stat) / 6; if (P.Level > l) LevelUp(); }
+    void LevelUp() { Say("Rosnę! Poziom " + P.Level + "!", 4); Burst("heart", 8); }
+    void Wake() { if (P.Sleeping) { P.Sleeping = false; calmUntil = t + 60; Mode("wake", 0.8); } }
+
+    double petCool;
+    void Stroke()
+    {
+        if (P.Sleeping) { Burst("heart", 1); return; }
+        if (mode == "ask") { Exec("play"); return; }
+        bool fresh = (P.B.Now() - P.B.LastTouch).TotalMinutes > 10;
+        Burst("heart", 3); Good("pet"); if (t < calmUntil) { calmUntil = 0; Good("wake"); }
+        if (mode == "dig") { if (!cheered) { cheered = true; P.B.Played("dig"); Good("dig"); } return; }
+        if (t > petCool) { petCool = t + 20; Reward(P.Fun); P.Add(0, 6, 0, 0); P.T.Social = Traits.C(P.T.Social + 0.3); }
+        if (mode == "idle" || mode == "walk" || mode == "run" || mode == "wake" || mode == "pet" || mode == "sniff" || mode == "bark" || mode == "stretch") Mode(PetReaction(fresh), 0);
+    }
+
+    void Mode(String m, double len) { mode = m; modeT = 0; modeLen = len > 0 ? len : m == "greet" ? 1.8 : m == "belly" ? 4.5 : m == "paw" ? 3 : 1.9; if (m == "idle") { sit = len > 5 && rnd.Next(3) > 0; if (sit) modeLen += 2; } }
+    void Say(String s, double len) { say = s; sayT = len; }
+    // całkowita skala = równe piksele; szczeniak ma 2x, od 5. poziomu 3x
+    int S { get { return Math.Max(1, (int)Math.Round((P.Level < 5 ? 2 : 3) * dpi)); } }
+    double Cell { get { return FH * S; } }
+    double Clamp(double v) { var wa = Screen.PrimaryScreen.WorkingArea; double m = Cell * 0.5; return Math.Max(wa.Left + m, Math.Min(wa.Right - m, v)); }
+    void Burst(String k, int n)
+    {
+        for (int i = 0; i < n; i++)
+            parts.Add(new Particle { Kind = k, X = (rnd.NextDouble() - 0.5) * Cell * 0.8, Y = -Cell * (0.6 + rnd.NextDouble() * 0.3), Vx = (rnd.NextDouble() - 0.5) * 40, Vy = -50 - rnd.NextDouble() * 40, Max = 1.2 + rnd.NextDouble() * 0.6 });
+    }
+
+    // ---- pętla ----
+    void Tick()
+    {
+        double now = clock.Elapsed.TotalSeconds, real = now - lastTime; lastTime = now;
+        double dt = Math.Min(real, 0.1); t += dt; modeT += dt;
+        P.Advance(Math.Min(real, 36000) / 3600); // po uśpieniu komputera liczymy realny czas
+
+        if ((saveT += real) > 60) { saveT = 0; P.Save(); }
+        if ((fullT += real) > 1)
+        {
+            fullT = 0; int st; bool g = W.SHQueryUserNotificationState(out st) == 0 && (st == 3 || st == 2);
+            if (g != hiddenByGame) { hiddenByGame = g; ApplyVisible(); }
+        }
+        if (sayT > 0 && (sayT -= dt) <= 0) say = null;
+
+        if (real > 4 * 3600) Welcome(real / 3600); // komputer był uśpiony
+        Behave(dt);
+        for (int i = parts.Count - 1; i >= 0; i--) { var q = parts[i]; q.Life += dt; q.X += q.Vx * dt; q.Y += q.Vy * dt; if (q.Life > q.Max) parts.RemoveAt(i); }
+        if (!hiddenByUser && !hiddenByGame) Render();
+        bool calm = (mode == "idle" || mode == "sleep") && parts.Count == 0 && say == null;
+        int iv = hiddenByUser || hiddenByGame ? 500 : calm ? 80 : mode == "sleep" && say == null ? 60 : 25; if (timer.Interval != iv) timer.Interval = iv;
+    }
+
+    void Behave(double dt)
+    {
+        var wa = Screen.PrimaryScreen.WorkingArea;
+        switch (mode)
+        {
+            case "idle":
+                if (WatchCursor(dt)) break;
+                if (P.Energy < 8) { napT = 0; P.Sleeping = true; Mode("sleep", 1e9); break; }
+                if ((needT -= dt) <= 0)
+                {
+                    needT = 150 + rnd.NextDouble() * 120;
+                    String s = P.Hunger < 25 ? "Burczy mi w brzuszku…" : P.Energy < 20 ? "Oczka mi się kleją…" : P.Clean < 30 ? "Przydałaby się kąpiel…" : P.Fun < 25 ? "Pobawisz się ze mną?" : null;
+                    if (s != null) Say(s, 4);
+                }
+                if (modeT > modeLen)
+                {
+                    if (Sad) Mode("idle", 6);
+                    else Start(Choose());
+                }
+                break;
+            case "walk": case "run":
+                double sp = (mode == "run" ? 230 : 27) * S * dt, d = target - x;
+                left = d < 0;
+                if (Math.Abs(d) <= sp) { x = target; Arrived(); }
+                else x += Math.Sign(d) * sp;
+                break;
+            case "eat": P.Add(40 * dt / modeLen, 0, 0, -3 * dt / modeLen); Done(); break;
+            case "play": P.T.Lazy = Traits.C(P.T.Lazy - 0.04 * dt); P.Add(-3 * dt / modeLen, 40 * dt / modeLen, -7 * dt / modeLen, -7 * dt / modeLen); Done(); break;
+            case "bath":
+                P.Clean = Math.Min(100, P.Clean + 110 * dt / modeLen);
+                if ((partT -= dt) <= 0) { partT = 0.25; Burst("bubble", 1); }
+                Done(); break;
+            case "happy": if (modeT > modeLen) Mode("idle", 3 + rnd.NextDouble() * 6); break;
+            case "wake": if (modeT > modeLen) Mode("stretch", 2.3); break;
+            case "bark": case "dig": case "sniff": case "stretch": case "carry": case "ask": case "greet": case "belly": case "paw": BehaveNew(dt); break;
+            case "pet": if (modeT > modeLen) Mode("idle", 3 + rnd.NextDouble() * 6); break;
+            case "sleep":
+                if ((partT -= dt) <= 0) { partT = 2.2; parts.Add(new Particle { Kind = "z", X = Cell * (left ? -0.35 : 0.35), Y = -Cell * 0.55, Vx = 12, Vy = -26, Max = 2.4 }); }
+                if (!P.Sleeping) Mode("idle", 2);
+                else if (P.Energy >= 99.5 || napT > 0 && (napT -= dt) <= 0) { Wake(); Say("Dobra drzemka!", 3); }
+                break;
+            case "fall":
+                vy += 2600 * dpi * dt; y += vy * dt;
+                if (y >= 0) { y = 0; vy = 0; if (P.Sleeping) Mode("sleep", 1e9); else Mode("idle", 2); }
+                break;
+        }
+        if (mode != "drag") x = Clamp(x);
+    }
+    void Done() { if (modeT > modeLen) { if (mode == "play") { P.B.Played("ball"); Good("play"); if (accepted) Good("accept"); accepted = false; } Burst("heart", 4); Mode("happy", 1.32); P.Save(); } }
+    bool Sad { get { return P.Hunger < 20 || P.Fun < 20 || P.Energy < 14; } }
+
+    // --- wybór klatki ---
+    static int Loop(double t, params double[] fd) // pary: klatka, czas
+    {
+        double sum = 0; for (int i = 1; i < fd.Length; i += 2) sum += fd[i];
+        t %= sum; for (int i = 0; i < fd.Length; i += 2) { if (t < fd[i + 1]) return (int)fd[i]; t -= fd[i + 1]; }
+        return (int)fd[0];
+    }
+    public String Sprite { get { int f; return Anim(out f); } }
+    String Anim(out int f)
+    {
+        switch (mode)
+        {
+            case "walk": f = (int)(modeT * 9) % 6; return "walk";
+            case "run": f = (int)(modeT * 15) % 6; return "run";
+            case "eat": f = modeT < 0.3 ? 0 : modeT > modeLen - 0.7 ? 5 : Loop(modeT - 0.3, 1, .16, 2, .2, 3, .16, 2, .2, 3, .16, 2, .2, 4, .35); return "eat";
+            case "play": f = Loop(modeT, 0, .22, 1, .14, 2, .14, 3, .16, 4, .16, 5, .35); return "play";
+            case "bath": f = Loop(modeT, 0, .3, 1, .18, 2, .18, 3, .18, 2, .18, 3, .18, 4, .25, 5, .35); return "bath";
+            case "happy": f = Loop(modeT, 0, .1, 1, .09, 2, .1, 3, .12, 4, .1, 5, .15); return "happy";
+            case "pet": f = Loop(modeT, 0, .15, 1, .15, 2, .15, 3, .3, 4, .15, 5, .15); return "pet";
+            case "bark": case "dig": case "sniff": case "stretch": case "carry": case "ask": case "greet": case "belly": case "paw": return AnimNew(out f);
+            case "sleep": f = modeT < 1.6 ? (int)(modeT / 0.4) : Loop(modeT - 1.6, 4, 1.3, 5, 1.3); return "sleep";
+            case "wake": f = Math.Max(0, 4 - (int)(modeT / 0.16)); return "sleep";
+            case "drag": case "fall":
+                if (P.Sleeping) { f = 4; return "sleep"; }
+                f = mode == "fall" ? 4 : Loop(t, 2, .25, 3, .25); return "happy";
+        }
+        if (P.Clean < 30) { f = Loop(modeT, 0, 1.6, 1, .5, 2, .8, 0, .9, 3, .12, 4, .12, 3, .12, 4, .12, 3, .12, 4, .12, 5, .8); return "dirty"; }
+        if (Sad) { f = Loop(modeT, 0, 1.4, 1, .5, 2, .4, 3, 1, 4, .4, 5, .7); return "sad"; }
+        if (sit)
+        {
+            if (modeT < 0.5) f = (int)(modeT / 0.125); else if (modeLen - modeT < 0.5) f = Math.Max(0, Math.Min(4, (int)((modeLen - modeT) / 0.125))); else f = Loop(modeT, 4, 2.6, 5, .14, 4, 1.5, 5, .12, 4, .15, 5, .12);
+            return "sit";
+        }
+        f = Loop(modeT, 0, 2.2, 1, .13, 0, 1.5, 3, 1.1, 0, .9, 4, .2, 0, .2, 4, .2, 0, .2, 4, .2, 5, .13); return "idle";
+    }
+
+    void Render()
+    {
+        int s = S, f; var a = Anim(out f); int wx = (int)Math.Round(x), wy = (int)Math.Round(Screen.PrimaryScreen.WorkingArea.Bottom + y);
+        // nic się nie zmieniło – nie rysujemy
+        long key = a.GetHashCode() * 31L + f * 7 + wx * 100003L + wy * 1009L + (left ? 1 : 0) + (P.Lcd ? 2 : 0) + (say == null ? 0 : say.GetHashCode() * 17L);
+        if (key == drawnKey && s == drawnS && parts.Count == 0) return;
+        drawnKey = parts.Count > 0 ? 0 : key;
+        int bk = Math.Max(1, (int)Math.Round(2 * dpi)), room = 30 * bk;
+        if (s != drawnS || cv == null) { drawnS = s; if (cv != null) cv.Dispose(); cv = new Canvas(Math.Max(FW * s, 200 * bk), FH * s + room); }
+        var g = cv.G; Px.Sharp(g); g.Clear(Color.Transparent);
+        int cx = cv.Wd / 2, top = room, by = top + FG * s;
+        // cień pod łapkami
+        if (mode != "drag" && mode != "fall")
+        { var c = Color.FromArgb(46, 40, 20, 30); int w = mode == "happy" && f > 0 && f < 5 ? 34 : 50; Px.Fill(g, c, cx - (w / 2 + 2) * s, by - s, (w + 4) * s, s); Px.Fill(g, c, cx - w / 2 * s, by, w * s, s); }
+        bool flip = left;
+        var st = g.Save(); g.TranslateTransform(cx, top); if (flip) g.ScaleTransform(-1, 1);
+        g.DrawImage(src[(P.Lcd ? "lcd_" : "") + a], new Rectangle(-FW / 2 * s, 0, FW * s, FH * s), f * FW, 0, FW, FH, GraphicsUnit.Pixel);
+        g.Restore(st);
+        foreach (var q in parts)
+        {
+            if (q.Max - q.Life < 0.4 && (int)(q.Life * 16) % 2 == 0) continue; // znikanie mruganiem, jak w starych grach
+            var b = Px.Get(q.Kind); int ps = Math.Max(1, q.Kind == "z" ? s - 1 + (int)(q.Life * 0.6) : s);
+            g.DrawImage(b, new Rectangle(cx + (int)(q.X / s) * s - b.Width * ps / 2, by + (int)(q.Y / s) * s, b.Width * ps, b.Height * ps), 0, 0, b.Width, b.Height, GraphicsUnit.Pixel);
+        }
+        if (say != null)
+        {
+            if (bubbleFor != say) { if (bubble != null) bubble.Dispose(); bubble = MakeBubble(say); bubbleFor = say; }
+            int hy = top + (a == "sleep" ? 28 : a == "happy" ? 2 : 10) * s;
+            g.DrawImage(bubble, new Rectangle(cx - bubble.Width * bk / 2, Math.Max(0, hy - bubble.Height * bk), bubble.Width * bk, bubble.Height * bk), 0, 0, bubble.Width, bubble.Height, GraphicsUnit.Pixel);
+        }
+        cv.Push(Handle, wx - cx, wy - by - s);
+    }
+
+    static Bitmap MakeBubble(String s)
+    {
+        int w; using (var t = new Bitmap(1, 1)) using (var g = Graphics.FromImage(t)) { Px.Sharp(g); w = (int)Math.Ceiling(g.MeasureString(s, Px.F, 999, StringFormat.GenericTypographic).Width) + 14; }
+        var b = new Bitmap(w, 25, PixelFormat.Format32bppPArgb);
+        using (var g = Graphics.FromImage(b))
+        {
+            Px.Sharp(g); Px.Box(g, Px.Ink, Px.Cream, 0, 0, w, 20); Px.Text(g, s, Px.F, Px.Ink, 7, 3, 0);
+            for (int i = 0; i < 4; i++) { Px.Fill(g, Px.Ink, w / 2 - 4 + i, 19 + i, 9 - 2 * i, 2); Px.Fill(g, Px.Cream, w / 2 - 3 + i, 19 + i, 7 - 2 * i, 1); }
+        }
+        return b;
+    }
+
+    public static Color BarColor(double v) { return v < 25 ? Color.FromArgb(226, 88, 76) : v < 50 ? Color.FromArgb(236, 170, 72) : Color.FromArgb(126, 190, 112); }
+
+    void ApplyVisible() { Visible = !(hiddenByUser || hiddenByGame); if (!Visible && card != null) card.Close(); }
+
+    // ---- mysz: klik = głaskanie, przeciąganie = noszenie, prawy = karta ----
+    protected override void OnMouseDown(MouseEventArgs e)
+    { if (e.Button == MouseButtons.Left) { downAt = Cursor.Position; moved = false; grabDx = x - downAt.X; grabDy = y - downAt.Y; Capture = true; } }
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Left) return;
+        var c = Cursor.Position;
+        if (!moved && Math.Abs(c.X - downAt.X) + Math.Abs(c.Y - downAt.Y) > 6) { moved = true; Mode("drag", 1e9); }
+        if (moved) { x = c.X + grabDx; y = Math.Min(0, c.Y + grabDy); }
+    }
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        if (e.Button == MouseButtons.Right) { ShowCard(); return; }
+        if (e.Button != MouseButtons.Left) return;
+        if (moved) { moved = false; vy = 0; Mode("fall", 1e9); } else Stroke();
+    }
+    protected override void OnMouseCaptureChanged(EventArgs e) { if (moved && !Capture) { moved = false; vy = 0; Mode("fall", 1e9); } base.OnMouseCaptureChanged(e); }
+
+    void ShowCard()
+    {
+        if (card != null) { card.Close(); return; }
+        if (hiddenByUser) return;
+        card = new Card(this, Math.Max(1, (int)Math.Round(2 * dpi)));
+        var wa = Screen.PrimaryScreen.WorkingArea;
+        int cx = (int)Math.Max(wa.Left + 8, Math.Min(wa.Right - card.Width - 8, x - card.Width / 2)), cy = (int)Math.Max(wa.Top + 8, wa.Bottom + y - Cell - card.Height - 14 * dpi);
+        card.Location = new Point(cx, cy); card.FormClosed += delegate { card = null; }; card.Show(); card.Activate();
+    }
+
+    // ---- potok dla keypada: jedna linia polecenia, w odpowiedzi stan ----
+    String State()
+    {
+        return String.Format(CultureInfo.InvariantCulture, "{0:0};{1:0};{2:0};{3:0};{4};{5:0};{6};{7};{8:0};{9}", P.Hunger, P.Fun, P.Energy, P.Clean, P.Level, P.LevelProgress * 100, Sprite, hiddenByUser ? 1 : 0, P.B.Trust, P.Sleeping ? 1 : 0);
+    }
+    void PipeLoop()
+    {
+        while (true)
+        {
+            try
+            {
+                using (var s = new NamedPipeServerStream(Program.PipeName, PipeDirection.InOut, 1))
+                {
+                    s.WaitForConnection();
+                    var r = new StreamReader(s, Encoding.UTF8); var cmd = r.ReadLine();
+                    if (cmd != null)
+                    {
+                        var st = (String)Invoke(new Func<String>(() => { Exec(cmd.Trim()); return State(); }));
+                        var b = Encoding.UTF8.GetBytes(st + "\n"); s.Write(b, 0, b.Length); s.WaitForPipeDrain();
+                    }
+                }
+            }
+            catch (InvalidOperationException) { return; }
+            catch (Exception) { Thread.Sleep(100); }
+        }
+    }
+}

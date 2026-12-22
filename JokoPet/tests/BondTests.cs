@@ -1,0 +1,32 @@
+// Kryteria akceptacji ze specyfikacji 0.3 (uruchamia tests.ps1)
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.IO;
+
+static class BondTests
+{
+    static int bad; static void Ok(bool c, String s) { Console.WriteLine((c ? "OK    " : "BLAD  ") + s); if (!c) bad++; }
+    static int Main()
+    {
+        var t = new DateTime(2026, 12, 20, 12, 0, 0); Func<Bond> mk = () => new Bond { Now = () => t };
+        var b = mk(); for (int i = 0; i < 10; i++) { b.Good("pet"); t = t.AddSeconds(5); } Ok(b.Trust == 21, "10 glaskan w minute = +1");
+        b = mk(); for (int i = 0; i < 3; i++) b.Good("play"); Ok(b.Trust == 31, "3 zabawy = +9 i +2 za dobry dzien");
+        for (int i = 0; i < 9; i++) b.Good("play"); Ok(b.Trust == 32, "limit dzienny 12"); t = t.AddDays(1); b.Good("play"); Ok(b.Trust == 35, "nastepnego dnia limit od nowa");
+        b = mk(); b.Trust = 38; Ok(b.Good("wake") == 0 && b.Step == 1, "zaufanie 39: brak progu 40"); Ok(b.Good("wake") == 2 && b.Step == 2, "zaufanie 40: prog od razu"); b.Trust = 39; Ok(b.Good("wake") == 0, "ponowne przekroczenie bez ogloszenia");
+        b = mk(); for (int i = 0; i < 27; i++) b.Good("feed"); Ok(b.Events.Count == 20, "pamiec max 20 wpisow");
+        b = mk(); for (int i = 0; i < 4; i++) b.Played("run"); Ok(b.Fav == "", "4 zabawy: brak ulubionej"); b.Played("ball"); Ok(b.Fav == "run", "5 zabaw: ulubiona gonitwa");
+        for (int i = 0; i < 9; i++) b.Played("ball"); Ok(b.Fav == "run", "bez zmiany przed 3 dniami"); t = t.AddDays(3); b.Played("ball"); Ok(b.Fav == "ball", "po 3 dniach zmiana");
+        var seen = new HashSet<String>(); for (int i = 0; i < 40; i++) { b = new Bond { Now = () => t }; System.Threading.Thread.Sleep(16); foreach (var p in new[] { "run", "run", "ball", "ball", "dig" }) b.Played(p); seen.Add(b.Fav); } Ok(seen.Count == 2 && !seen.Contains("dig"), "remis rozstrzyga losowanie");
+        Ok(Bond.Welcome(3.9) == 0 && Bond.Welcome(4) == 1 && Bond.Welcome(24) == 1 && Bond.Welcome(72) == 2, "powitania 4 h / 24 h");
+        var f = Path.Combine(Path.GetTempPath(), "yoko_bond_test.txt"); File.Delete(f);
+        var p1 = new Pet(f); p1.B.Trust = 55; for (int i = 0; i < 5; i++) p1.B.Played("dig"); p1.B.Good("dig"); p1.Save(); var p2 = new Pet(f);
+        Ok(p2.B.Fav == "dig" && p2.B.Trust == 56 && p2.B.Events.Count == 1 && p2.B.Count[2] == 5, "restart zachowuje pamiec");
+        File.WriteAllText(f, String.Join("\r\n", File.ReadAllLines(f).Select(l => l.StartsWith("saved=") ? "saved=" + DateTime.UtcNow.AddHours(-168).Ticks : l))); p2 = new Pet(f);
+        Ok(p2.B.Trust == 56 && p2.Xp == p1.Xp && p2.AwayHours > 167, "7 dni nieobecnosci: zaufanie i XP bez zmian"); p2.Save(); Ok(new Pet(f).AwayHours < 0.1, "drugie wlaczenie nie wita ponownie");
+        File.WriteAllText(f, "hunger=50\r\nxp=100\r\n"); p2 = new Pet(f); Ok(p2.B.Trust == 20 && p2.Xp == 100, "stary zapis 0.2 sie wczytuje");
+        p2 = new Pet(f) { Sleeping = true, Energy = 40 }; p2.Advance(0.2); Ok(Math.Abs(p2.Energy - 70) < 0.01, "12 minut drzemki = +30 energii"); File.Delete(f);
+        Console.WriteLine(bad == 0 ? "WSZYSTKO OK" : bad + " BLEDOW"); return bad;
+    }
+}

@@ -1,0 +1,86 @@
+// Potrzeby, poziomy i zapis stanu
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Drawing.Text;
+using System.Globalization;
+using System.IO;
+using System.IO.Pipes;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+// potrzeby pieska + zapis
+class Pet
+{
+    public double Hunger = 75, Fun = 75, Energy = 85, Clean = 90, Xp = 0;
+    public bool Sleeping, Lcd;
+    public readonly Traits T = new Traits();
+    public readonly Bond B = new Bond();
+    public double AwayHours; // jak długo program był wyłączony
+    public DateTime Born = DateTime.UtcNow, Saved = DateTime.UtcNow;
+    readonly String file;
+    static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    public Pet(String f) { file = f; Load(); }
+
+    public int Level { get { return 1 + (int)Math.Sqrt(Xp / 40); } }
+    public double LevelProgress { get { double a = 40.0 * (Level - 1) * (Level - 1), b = 40.0 * Level * Level; return (Xp - a) / (b - a); } }
+    public String Stage { get { int l = Level; return l < 3 ? "Szczeniak" : l < 6 ? "Podrostek" : l < 10 ? "Yoko" : "Legenda"; } }
+    public int Days { get { return Math.Max(1, (int)(DateTime.UtcNow - Born).TotalDays + 1); } }
+
+    static double C(double v) { return Math.Max(0, Math.Min(100, v)); }
+
+    public void Advance(double h)
+    {
+        // łakoma szybciej głodnieje, w nocy energia ucieka prędzej
+        double g = 0.85 + T.Greedy / 333, n = DayTime.Night ? 1.7 : 1;
+        if (Sleeping) { Energy = C(Energy + 150 * h); Hunger = C(Hunger - 6 * g * h); Clean = C(Clean - 2 * h); }
+        else { Energy = C(Energy - 8 * n * h); Hunger = C(Hunger - 12 * g * h); Fun = C(Fun - 14 * h); Clean = C(Clean - 4 * h); }
+    }
+
+    public void Add(double hunger, double fun, double energy, double clean)
+    { Hunger = C(Hunger + hunger); Fun = C(Fun + fun); Energy = C(Energy + energy); Clean = C(Clean + clean); }
+
+    void Load()
+    {
+        try
+        {
+            if (!File.Exists(file)) return;
+            var d = new Dictionary<String, String>();
+            foreach (var l in File.ReadAllLines(file)) { int i = l.IndexOf('='); if (i > 0) d[l.Substring(0, i)] = l.Substring(i + 1); }
+            Func<String, double, double> n = (k, def) => { double v; return d.ContainsKey(k) && double.TryParse(d[k], NumberStyles.Float, Inv, out v) ? v : def; };
+            Hunger = C(n("hunger", Hunger)); Fun = C(n("fun", Fun)); Energy = C(n("energy", Energy)); Clean = C(n("clean", Clean)); Xp = Math.Max(0, n("xp", 0));
+            Sleeping = n("sleeping", 0) > 0; Lcd = n("lcd", 0) > 0; T.Load(n); B.Load(d);
+            long now = DateTime.UtcNow.Ticks;
+            Born = new DateTime(Math.Min(now, (long)n("born", now)), DateTimeKind.Utc);
+            Saved = new DateTime(Math.Min(now, (long)n("saved", now)), DateTimeKind.Utc);
+            // gdy program był wyłączony, piesek odpoczywa: potrzeby spadają wolniej i najwyżej za 10 godzin
+            AwayHours = (DateTime.UtcNow - Saved).TotalHours;
+            double h = Math.Min(10, (DateTime.UtcNow - Saved).TotalHours);
+            Add(-6 * h, -5 * h, 20 * h, -2 * h);
+            if (Energy >= 99) Sleeping = false;
+        }
+        catch (Exception) { }
+    }
+
+    public void Save()
+    {
+        try
+        {
+            Saved = DateTime.UtcNow;
+            Directory.CreateDirectory(Path.GetDirectoryName(file));
+            var s = String.Format(Inv, "hunger={0:0.###}\r\nfun={1:0.###}\r\nenergy={2:0.###}\r\nclean={3:0.###}\r\nxp={4:0.###}\r\nsleeping={5}\r\nborn={6}\r\nsaved={7}\r\nlcd={8}\r\n",
+                Hunger, Fun, Energy, Clean, Xp, Sleeping ? 1 : 0, Born.Ticks, Saved.Ticks, Lcd ? 1 : 0) + T.Save() + B.Save();
+            File.WriteAllText(file + ".tmp", s);
+            if (File.Exists(file)) File.Replace(file + ".tmp", file, null); else File.Move(file + ".tmp", file);
+        }
+        catch (Exception) { }
+    }
+}

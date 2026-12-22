@@ -1,0 +1,8 @@
+bin/
+obj/
+*.exe
+*.lplug4
+*.user
+.vs/
+__pycache__/
+podglad_*.png

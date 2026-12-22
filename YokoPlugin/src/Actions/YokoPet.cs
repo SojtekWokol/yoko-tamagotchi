@@ -1,0 +1,263 @@
+namespace Loupedeck.YokoPlugin
+{
+    using System;
+    using System.Diagnostics;
+    using System.Globalization;
+    using System.IO;
+    using System.IO.Pipes;
+    using System.Text;
+    using System.Threading;
+    using System.Threading.Tasks;
+
+    // Stan pieska odczytany z aplikacji JokoPet (potok nazwany "JokoPet")
+    internal sealed class PetState
+    {
+        public Double Hunger, Fun, Energy, Clean, Progress, Trust;
+        public Int32 Level = 1;
+        public String Sprite = "idle";
+        public Boolean Running, Sleeping;
+    }
+
+    internal static class PetLink
+    {
+        public static volatile PetState State = new PetState();
+
+        // Jedna linia z poleceniem, w odpowiedzi stan. Zwraca false, jeśli aplikacja nie działa.
+        public static Boolean Ask(String cmd, Int32 timeout)
+        {
+            try
+            {
+                using var c = new NamedPipeClientStream(".", "JokoPet", PipeDirection.InOut);
+                c.Connect(timeout);
+                var b = Encoding.UTF8.GetBytes(cmd + "\n");
+                c.Write(b, 0, b.Length);
+                c.Flush();
+                using var r = new StreamReader(c, Encoding.UTF8);
+                var read = r.ReadLineAsync();
+                if (!read.Wait(1000) || read.Result == null) return true;
+                var p = read.Result.Split(';');
+                if (p.Length < 7) return true;
+                Double N(Int32 i) => Double.TryParse(p[i], NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0;
+                State = new PetState { Hunger = N(0), Fun = N(1), Energy = N(2), Clean = N(3), Level = (Int32)N(4), Progress = N(5), Sprite = p[6], Running = true, Trust = p.Length > 8 ? N(8) : 0, Sleeping = p.Length > 9 && p[9].Trim() == "1" };
+                return true;
+            }
+            catch (Exception)
+            {
+                State = new PetState();
+                return false;
+            }
+        }
+
+        // Naciśnięcie przycisku: jeśli pieska nie ma na pulpicie, uruchamia aplikację
+        public static void Send(String cmd) => Task.Run(() =>
+        {
+            if (Ask(cmd, 400)) return;
+            try
+            {
+                var exe = YokoApp.PrepareExe("JokoPet");
+                PluginLog.Info($"JokoPet not running, starting {exe}");
+                Process.Start(new ProcessStartInfo(exe, $"--cmd={cmd}") { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) });
+            }
+            catch (Exception ex) { PluginLog.Error(ex, "Cannot start JokoPet"); }
+        });
+
+        public static readonly (String id, String name, String sprite, Int32 frame)[] Items =
+        {
+            ("feed", "Nakarm", "eat", 2), ("play", "Baw się", "play", 5), ("bath", "Kąpiel", "bath", 3),
+            ("sleep", "Drzemka", "sleep", 4), ("call", "Zawołaj", "run", 0), ("hide", "Schowaj / pokaż", "sit", 0), ("skin", "Styl LCD", "idle", 0),
+        };
+
+        public static Double Stat(String id, PetState s) => id switch { "feed" => s.Hunger, "play" => s.Fun, "bath" => s.Clean, "sleep" or "nap" => s.Energy, "pet" => s.Trust, _ => -1 };
+
+        // Kafelki stanu: id, wartość; naciśnięcie robi to, co podnosi dany wskaźnik
+        public static readonly (String id, String name, String action)[] Stats =
+        {
+            ("hunger", "Brzuszek", "feed"), ("fun", "Humor", "play"), ("energy", "Energia", "nap"), ("clean", "Czystość", "bath"), ("bond", "Więź", "pet"),
+        };
+
+        public static BitmapColor BarColor(Double v) => v >= 50 ? new BitmapColor(118, 190, 108) : v >= 25 ? new BitmapColor(240, 180, 70) : new BitmapColor(226, 84, 72);
+
+        public static BitmapImage DrawStat(PluginImageSize size, String id, Double v, Boolean running)
+        {
+            using var bb = new BitmapBuilder(size);
+            bb.Clear(BitmapColor.Black);
+            bb.SetBackgroundImage(PluginResources.ReadImage($"stat_{id}.png"), true);
+            Int32 w = bb.Width, h = bb.Height, x = w / 10, y = h * 86 / 116, gap = Math.Max(1, w / 58), seg = (w - 2 * x - 9 * gap) / 10, bh = h * 14 / 116;
+            var c = running ? (id == "bond" ? new BitmapColor(244, 128, 148) : BarColor(v)) : new BitmapColor(120, 110, 112);
+            bb.DrawText(running ? $"{Math.Round(v)}" : "–", w / 2, h * 10 / 116, w / 2 - x / 2, h * 44 / 116, c, h * (v >= 99.5 && running ? 26 : 34) / 116);
+            var lit = running ? (Int32)Math.Ceiling(v / 10 - 0.05) : 0;
+            for (var i = 0; i < 10; i++) bb.FillRectangle(x + i * (seg + gap), y, seg, bh, i < lit ? c : new BitmapColor(62, 50, 54));
+            return bb.ToImage();
+        }
+
+        public static BitmapImage Draw(PluginImageSize size, String sprite, Int32 frame, Double bar)
+        {
+            using var bb = new BitmapBuilder(size);
+            bb.Clear(BitmapColor.Black);
+            bb.SetBackgroundImage(PluginResources.ReadImage($"pet_{sprite}_{frame}.png"), true);
+            if (bar >= 0)
+            {
+                Int32 w = bb.Width, h = bb.Height, x = w / 10, bw = w - 2 * x, bh = Math.Max(4, h / 14), y = h / 16;
+                var c = BarColor(bar);
+                bb.FillRectangle(x, y, bw, bh, new BitmapColor(70, 58, 60));
+                bb.FillRectangle(x, y, (Int32)(bw * Math.Min(100, bar) / 100), bh, c);
+            }
+            return bb.ToImage();
+        }
+    }
+
+    // Pojedyncze akcje do przeciągnięcia na dowolny przycisk
+    public class YokoCommand : PluginDynamicCommand
+    {
+        public YokoCommand() : base()
+        {
+            this.AddParameter("pet", "Pogłaszcz Yoko", "Yoko");
+            foreach (var i in PetLink.Items) this.AddParameter(i.id, i.name, "Yoko");
+        }
+
+        protected override void RunCommand(String actionParameter) => PetLink.Send(actionParameter);
+
+        protected override BitmapImage GetCommandImage(String actionParameter, PluginImageSize imageSize)
+        {
+            foreach (var i in PetLink.Items) if (i.id == actionParameter) return PetLink.Draw(imageSize, i.sprite, i.frame, -1);
+            return PetLink.Draw(imageSize, "pet", 3, -1);
+        }
+    }
+
+    // Odświeża podgląd pieska i paski, dopóki menu jest otwarte. Tylko odczyt: samo otwarcie menu nie uruchamia aplikacji.
+    internal sealed class PetMenu
+    {
+        private readonly Action<String> _changed;
+        private Timer _timer;
+        private Int32 _tick, _busy;
+        private String _last = "";
+
+        public PetMenu(Action<String> changed) => this._changed = changed;
+
+        public void Start()
+        {
+            this.Stop();
+            this._last = "";
+            this._timer = new Timer(_ => this.Poll(), null, 100, 400);
+        }
+
+        public void Stop()
+        {
+            this._timer?.Dispose();
+            this._timer = null;
+        }
+
+        private void Poll()
+        {
+            if (Interlocked.Exchange(ref this._busy, 1) == 1) return;
+            try
+            {
+                this._tick++;
+                if (this._tick % 3 == 1) PetLink.Ask("state", 50);
+                var s = PetLink.State;
+                this._changed("pet");
+                var now = $"{(Int32)s.Hunger };{(Int32)s.Fun };{(Int32)s.Energy };{(Int32)s.Clean};{(Int32)s.Trust};{s.Sleeping};{s.Level};{s.Running}";
+                if (now != this._last)
+                {
+                    this._last = now;
+                    foreach (var i in PetLink.Items) this._changed(i.id);
+                    foreach (var i in PetLink.Stats) this._changed("stat:" + i.id);
+                }
+            }
+            catch (Exception ex) { PluginLog.Warning(ex, "JokoPet poll failed"); }
+            finally { Interlocked.Exchange(ref this._busy, 0); }
+        }
+
+        public static String Name(String id)
+        {
+            if (id == "pet") return PetLink.State.Running ? $"Yoko, poz. {PetLink.State.Level}" : "Obudź Yoko";
+            if (id == "sleep" && PetLink.State.Sleeping) return "Obudź";
+            foreach (var i in PetLink.Items) if (i.id == id) return i.name;
+            foreach (var i in PetLink.Stats) if ("stat:" + i.id == id) return i.name;
+            return id;
+        }
+
+        public BitmapImage Image(String id, PluginImageSize size)
+        {
+            var s = PetLink.State;
+            if (id == "pet")
+            {
+                var frame = !s.Running ? 4 : s.Sprite switch
+                {
+                    "sleep" => 4 + this._tick / 3 % 2,
+                    "idle" => this._tick % 8 == 7 ? 1 : 0,
+                    "sit" => this._tick % 8 == 7 ? 5 : 4,
+                    _ => this._tick % 6,
+                };
+                return PetLink.Draw(size, s.Running ? s.Sprite : "sleep", frame, -1);
+            }
+            foreach (var i in PetLink.Stats) if ("stat:" + i.id == id) return PetLink.DrawStat(size, i.id, PetLink.Stat(i.action, s), s.Running);
+            foreach (var i in PetLink.Items) if (i.id == id) return PetLink.Draw(size, i.sprite, i.frame, s.Running ? PetLink.Stat(id, s) : -1);
+            return PetLink.Draw(size, "idle", 0, -1);
+        }
+    }
+
+    // Osobny folder "Yoko Tamagotchi". Ekran stanu (3x3, lewy górny róg zajmuje przycisk powrotu):
+    //   [powrót]  Yoko     Brzuszek
+    //   Humor     Energia  Czystość
+    //   Więź      Akcje    Schowaj
+    // "Akcje" otwiera podmenu z opieką.
+    public class YokoFolder : PluginDynamicFolder
+    {
+        private static readonly String[] Main = { "pet", "stat:hunger", "stat:fun", "stat:energy", "stat:clean", "stat:bond", "menu:actions", "hide" };
+        private static readonly String[] Actions = { "menu:back", "feed", "play", "sleep", "bath", "pet", "call", "skin" };
+        private readonly PetMenu _menu;
+        private Boolean _actions;
+
+        public YokoFolder()
+        {
+            this.DisplayName = "Yoko Tamagotchi";
+            this.GroupName = "Yoko";
+            this._menu = new PetMenu(id => this.CommandImageChanged(id));
+        }
+
+        public override PluginDynamicFolderNavigation GetNavigationArea(DeviceType _) => PluginDynamicFolderNavigation.ButtonArea;
+
+        public override Boolean Activate()
+        {
+            this._actions = false; // zawsze zaczynamy od stanu
+            this._menu.Start();
+            return base.Activate();
+        }
+
+        public override Boolean Deactivate() { this._menu.Stop(); return base.Deactivate(); }
+
+        public override IEnumerable<String> GetButtonPressActionNames(DeviceType deviceType)
+        {
+            foreach (var id in this._actions ? Actions : Main) yield return this.CreateCommandName(id);
+        }
+
+        public override BitmapImage GetButtonImage(PluginImageSize imageSize) => PetLink.Draw(imageSize, "sit", 4, -1);
+
+        public override String GetCommandDisplayName(String actionParameter, PluginImageSize imageSize) => actionParameter switch
+        {
+            "menu:actions" => "Akcje",
+            "menu:back" => "Stan Yoko",
+            _ => PetMenu.Name(actionParameter),
+        };
+
+        public override BitmapImage GetCommandImage(String actionParameter, PluginImageSize imageSize) => actionParameter switch
+        {
+            "menu:actions" => YokoApp.Icon("stat_act", imageSize),
+            "menu:back" => YokoApp.Icon("back", imageSize),
+            _ => this._menu.Image(actionParameter, imageSize),
+        };
+
+        public override void RunCommand(String actionParameter)
+        {
+            if (actionParameter.StartsWith("menu:"))
+            {
+                this._actions = actionParameter == "menu:actions";
+                this.ButtonActionNamesChanged();
+                return;
+            }
+            foreach (var i in PetLink.Stats) if ("stat:" + i.id == actionParameter) { PetLink.Send(i.action); return; }
+            PetLink.Send(actionParameter);
+        }
+    }
+}

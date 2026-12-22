@@ -1,0 +1,178 @@
+// Własne życie Yoko: co robi, kiedy nikt jej nie dotyka
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Drawing.Text;
+using System.Globalization;
+using System.IO;
+using System.IO.Pipes;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+partial class PetForm
+{
+    int zoom; bool accepted, called, cheered, napAfter, greetAfter; double calmUntil; double napT, watchT, barkCool = 30, refuseCool; bool found;
+
+    // Szanse zachowań zależą od charakteru, potrzeb i pory dnia
+    List<KeyValuePair<String, double>> Weights()
+    {
+        var T = P.T; double active = (100 - T.Lazy) / 100, m = DayTime.Night ? 0.35 : DayTime.Evening ? 0.75 : DayTime.Morning ? 1.4 : 1;
+        var w = new List<KeyValuePair<String, double>>(); Action<String, double> a = (k, v) => { if (v > 0) w.Add(new KeyValuePair<String, double>(k, v)); };
+        a("walk", 18 + 20 * active);
+        a("rest", 8 + T.Lazy * 0.25);
+        a("sniff", (6 + T.Curious * 0.3) * m);
+        double fd = P.B.Fav == "dig" ? 2 : 1, fr = P.B.Fav == "run" ? 2 : 1, fb = P.B.Fav == "ball" ? 2 : 1; // ulubiona zabawa dwa razy częściej
+        if (P.B.PlaysYesterday >= 2 || P.B.LongNoPlay) fb *= 1.5;
+        if (P.B.Step >= 4) fb *= 1.5;
+        a("dig", (2 + T.Curious * 0.12) * m * fd);
+        a("bark", 2 + T.Social * 0.08);
+        a("zoom", P.Energy > 45 ? 14 * active * m * fr : 0);
+        a("carry", P.Fun < 75 && P.Energy > 20 ? T.Social * 0.2 * m * fb : 0);
+        a("visit", P.B.Step >= 2 ? T.Social * 0.15 * m : 0); // od progu "Przywiązana" sama przychodzi
+        a("paw", P.B.Step >= 4 ? 5 : 0);
+        a("nap", P.Energy < 85 ? T.Lazy * (DayTime.Night ? 0.9 : DayTime.Evening ? 0.3 : P.Energy < 45 ? 0.25 : 0.04) : 0);
+        return w;
+    }
+    String Choose()
+    {
+        var w = Weights(); double sum = 0; foreach (var k in w) sum += k.Value;
+        double r = rnd.NextDouble() * sum; foreach (var k in w) if ((r -= k.Value) < 0) return k.Key;
+        return "walk";
+    }
+
+    void Start(String what)
+    {
+        var wa = Screen.PrimaryScreen.WorkingArea; zoom = 0; called = cheered = napAfter = greetAfter = false;
+        switch (what)
+        {
+            case "rest": Mode("idle", 15 + rnd.NextDouble() * 20); break;
+            case "sniff": target = Clamp(x + (rnd.Next(2) * 2 - 1) * (2 + rnd.NextDouble() * 3) * Cell); Mode("sniff", 1e9); break;
+            case "dig": found = rnd.NextDouble() < 0.35; Mode("dig", 5); break;
+            case "bark": Bark(rnd.Next(3) == 0 ? "Hau! Hau!" : "Hau!"); break;
+            case "zoom": zoom = 2 + rnd.Next(3); target = ZoomTarget(); Say("Wrrruuum!", 2); Mode("run", 1e9); break;
+            case "carry": target = Clamp(Cursor.Position.X); Mode("carry", 1e9); break;
+            case "ask": Say("Pobawisz się?", 4); Mode("ask", 9); break;
+            case "visit": greetAfter = true; target = Clamp(Cursor.Position.X); Mode("walk", 1e9); break;
+            case "greet": case "belly": case "paw": Mode(what, 0); break;
+            case "nap": // ufna Yoko woli zasypiać blisko kursora
+                if (P.B.Step >= 3 && Math.Abs(Cursor.Position.X - x) > Cell && rnd.Next(2) == 0) { napAfter = true; target = Clamp(Cursor.Position.X); Mode("walk", 1e9); break; }
+                Nap(); break;
+            case "napnow": napT = (DayTime.Night ? 30 : 8) * 60 * (1 + rnd.NextDouble()); P.Sleeping = true; Mode("sleep", 1e9); break;
+            case "stretch": Mode("stretch", 2.3); break;
+            default: target = Clamp(x + (rnd.NextDouble() - 0.5) * wa.Width * 0.5); Mode("walk", 1e9); break;
+        }
+    }
+    double ZoomTarget() { var wa = Screen.PrimaryScreen.WorkingArea; double d = Cell * (4 + rnd.NextDouble() * 5); return Clamp(x > wa.Left + wa.Width / 2 ? x - d : x + d); }
+    void Nap() { Start("napnow"); }
+
+    // miła chwila + ewentualny nowy próg więzi (każdy ogłaszany tylko raz)
+    void Good(String kind)
+    {
+        int s = P.B.Good(kind); if (s == 0) return;
+        Say(s == 4 ? "Jesteśmy najlepszymi przyjaciółmi!" : "Nowa więź: " + Bond.Names[s] + "!", 5); Burst("heart", 10);
+    }
+    String PetReaction(bool fresh)
+    {
+        if (fresh && P.B.Step >= 1) return "greet";
+        double r = rnd.NextDouble();
+        return P.B.Step >= 4 && r < 0.25 ? "paw" : P.B.Step >= 3 && r < 0.55 ? "belly" : "pet";
+    }
+    // powrót po przerwie: im dłuższa, tym większa radość, nigdy wyrzuty
+    void Welcome(double hours)
+    {
+        int w = Bond.Welcome(hours); if (w == 0) return;
+        P.Sleeping = false; Mode("greet", w == 2 ? 3.6 : 1.8); Burst("heart", w == 2 ? 10 : 4);
+        Say(w == 1 ? "Hau! Hej!" : P.B.Step >= 4 ? "To Ty! To Ty! Hau hau!" : "Jesteś! Hau hau!", 3.5); fetchAfter = w == 2;
+    }
+    bool fetchAfter;
+
+    void Bark(String s) { Say(s, 1.6); Mode("bark", 1.7); }
+    double Pause() { return 6 + rnd.NextDouble() * (8 + P.T.Lazy * 0.2); }
+
+    // koniec chodzenia albo biegu
+    void Arrived()
+    {
+        if (mode != "run") { if (napAfter) { napAfter = false; Nap(); } else if (greetAfter) { greetAfter = false; Mode("greet", 0); Burst("heart", 2); } else Mode("idle", Pause()); return; }
+        if (zoom > 0 && --zoom > 0) { target = ZoomTarget(); Mode("run", 1e9); return; }
+        if (called) { called = false; P.B.Played("run"); Good("run"); }
+        Burst("heart", 3); Mode("happy", 1.32);
+    }
+
+    // upartość: czasem odmówi zabawy albo przyjścia, ale nigdy dwa razy z rzędu i nie wtedy, gdy się nudzi
+    bool Refuses(double fun)
+    {
+        if (t < refuseCool || fun < 40 || P.Sleeping || rnd.NextDouble() > P.T.Stubborn * 0.003) return false;
+        refuseCool = t + 120; Say(rnd.Next(2) == 0 ? "Nie chce mi się…" : "Hmpf. Za chwilę.", 2.5); return true;
+    }
+
+    // kursor kręci się tuż obok: Yoko patrzy na niego i szczeka
+    bool WatchCursor(double dt)
+    {
+        var c = Cursor.Position; double dx = c.X - x, dy = c.Y - (Screen.PrimaryScreen.WorkingArea.Bottom + y - Cell / 2);
+        if (t < barkCool || Math.Abs(dx) < Cell * 0.45 || Math.Abs(dx) > Cell * 1.6 || Math.Abs(dy) > Cell * 0.9) { watchT = 0; return false; }
+        if ((watchT += dt) < 1.2) return false;
+        watchT = 0; barkCool = t + 150 - P.T.Social; left = dx < 0; Bark("Hau!"); return true;
+    }
+
+    void BehaveNew(double dt)
+    {
+        switch (mode)
+        {
+            case "sniff": case "carry":
+                double sp = (mode == "sniff" ? 14 : 34) * S * dt, d = target - x; if (Math.Abs(d) > 1) left = d < 0;
+                if (Math.Abs(d) > sp) { x += Math.Sign(d) * sp; break; }
+                x = target;
+                if (mode == "carry") Start("ask");
+                else if (rnd.NextDouble() < P.T.Curious * 0.004) Start("dig");
+                else Mode("idle", Pause());
+                break;
+            case "dig":
+                if (modeT > 1 && modeT < modeLen - 0.6 && (partT -= dt) <= 0)
+                { partT = 0.18; int k = left ? 1 : -1; parts.Add(new Particle { Kind = "dirt", X = -k * Cell * 0.1, Y = -Cell * 0.08, Vx = k * (60 + rnd.Next(80)), Vy = -70 - rnd.Next(60), Max = 0.7 }); }
+                if (modeT > modeLen)
+                {
+                    P.Add(0, found ? 12 : 3, -1, -4);
+                    if (found) { parts.Add(new Particle { Kind = "bone", X = 0, Y = -Cell * 0.8, Vy = -18, Max = 2 }); Say("Kość! Moja!", 2.5); Mode("happy", 1.32); }
+                    else { Say("Nic tu nie ma…", 2); Mode("idle", Pause()); }
+                }
+                break;
+            case "ask": if (modeT > modeLen) { Say("Phi. To nie.", 2); Mode("idle", Pause()); } break;
+            default:
+                if (modeT > modeLen) { if (mode == "greet" && fetchAfter) { fetchAfter = false; Start("carry"); } else Mode("idle", Pause()); }
+                break;
+        }
+    }
+
+    String AnimNew(out int f)
+    {
+        switch (mode)
+        {
+            case "carry": f = (int)(modeT * 10) % 6; return "carry";
+            case "greet": f = Loop(modeT, 0, .2, 1, .2, 2, .22, 3, .5, 4, .25, 5, .43); return "greet";
+            case "belly": f = modeT < .25 ? 0 : modeT < .5 ? 1 : modeT < .8 ? 2 : modeT > modeLen - .5 ? 5 : Loop(modeT, 3, .4, 4, .4); return "belly";
+            case "paw": f = modeT < .3 ? 0 : modeT < .55 ? 1 : modeT < .8 ? 2 : modeT > modeLen - .4 ? 5 : Loop(modeT, 3, .7, 4, .25); return "paw";
+            case "ask": f = Loop(modeT, 0, .7, 5, .9); return "play";
+            case "sniff": f = 1 + (int)(modeT * 6) % 5; return "sniff";
+            case "stretch": f = Loop(Math.Min(modeT, 2.29), 0, .3, 1, .25, 2, .5, 3, .75, 4, .25, 5, .3); return "stretch";
+            case "dig": f = modeT < 0.35 ? 0 : modeT < 0.7 ? 1 : modeT > modeLen - 0.5 ? 5 : modeT < modeLen * 0.5 ? Loop(modeT, 2, .13, 1, .13) : Loop(modeT, 3, .13, 4, .13); return "dig";
+        }
+        f = Loop(Math.Min(modeT, 1.69), 0, .12, 1, .1, 2, .2, 3, .16, 1, .1, 4, .22, 3, .16, 5, .7); return "bark";
+    }
+
+    // tylko test: rozkład 20 tys. losowań
+    void Simulate()
+    {
+        var n = new SortedDictionary<String, int>(); for (int i = 0; i < 20000; i++) { var c = Choose(); int v; n.TryGetValue(c, out v); n[c] = v + 1; }
+        var s = "godz " + DayTime.Hour + " lazy " + P.T.Lazy.ToString("0") + ":"; foreach (var k in n) s += " " + k.Key + "=" + (k.Value / 200.0).ToString("0.0") + "%";
+        int no = 0; for (int i = 0; i < 5000; i++) { refuseCool = 0; if (Refuses(80)) no++; }
+        refuseCool = 0; int hungry = 0; for (int i = 0; i < 1000; i++) if (Refuses(30)) hungry++;
+        File.AppendAllText(Path.Combine(Path.GetTempPath(), "yoko_sim.txt"), s + " | odmowy " + (no / 50.0).ToString("0.0") + "%, gdy sie nudzi " + hungry + "\r\n"); say = null;
+    }
+}

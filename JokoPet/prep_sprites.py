@@ -1,0 +1,125 @@
+# Trzy arkusze 6x4 -> frames/<animacja>.png (pasek 6 klatek, 1 piksel = 1 piksel sprite'a)
+from PIL import Image
+import numpy as np, os
+from scipy import ndimage as nd
+os.makedirs('frames', exist_ok=True)
+SHEETS = [t for t in [('gpt/s2_a.png', ['idle','walk','sit','sleep']), ('gpt/s2_b.png', ['eat','play','happy','bath']), ('gpt/s2_c.png', ['sad','dirty','run','pet']), ('gpt/s2_d.png', ['bark','dig','sniff','stretch']), ('gpt/s2_e.png', ['greet','belly','carry','paw'])] if os.path.exists(t[0])]
+P = 3; W, H = 96, 84; GROUND = 82      # wielkość piksela w arkuszu i rozmiar klatki
+AIR = {'happy', 'run'}
+out = {}
+def clean(c):
+    """Wygładza sylwetkę i rysuje obrys od nowa: równa linia 1 px bez ząbków."""
+    a0 = c[..., 3] > 0; a0 = np.pad(a0, 4); rgb = np.pad(c[..., :3], ((4, 4), (4, 4), (0, 0)))
+    m = nd.gaussian_filter(a0.astype(float), 1.25) > 0.5
+    lab, n = nd.label(a0, np.ones((3, 3)))                 # drobiazgi (bąbelki, błoto) zostają bez zmian
+    for i in range(1, n + 1):
+        if (lab == i).sum() < 60: m |= lab == i
+    m[4 + GROUND:] &= a0[4 + GROUND:]
+    cross = nd.generate_binary_structure(2, 1); nb = nd.convolve(m.astype(int), cross.astype(int)) - m
+    m &= nb > 1                                           # pojedyncze wystające piksele
+    m |= (nd.convolve(m.astype(int), cross.astype(int)) - m) >= 3
+    idx = nd.distance_transform_edt(~a0, return_distances=False, return_indices=True); col = rgb[idx[0], idx[1]].astype(float)
+    r1 = m & ~nd.binary_erosion(m, cross); in1 = m & ~r1; r2 = in1 & ~nd.binary_erosion(in1, cross)
+    old = a0 & ~nd.binary_erosion(a0, cross, iterations=2)  # skąd bierzemy kolor starego obrysu
+    res = col.copy()
+    for ring, rad, take in ((r1, 3, old), (r2, 1, r2)):
+        for y, x in zip(*np.where(ring)):
+            w = take[y - rad:y + rad + 1, x - rad:x + rad + 1]
+            if w.any():
+                q = col[y - rad:y + rad + 1, x - rad:x + rad + 1][w]; lum = q.sum(1)
+                res[y, x] = np.median(q[lum <= np.percentile(lum, 45)], axis=0) if ring is r1 else np.median(q, axis=0)
+    L = res.sum(2); warm = r1 & (res[..., 0] > res[..., 2]) & (L > 215); res[warm] *= (215 / L[warm])[:, None]   # równie ciemny obrys na ogonie
+    o = np.dstack([res, m * 255.]).astype(np.uint8); o[~m] = 0
+    return o[4:-4, 4:-4]
+for path, names in SHEETS:
+    a = np.asarray(Image.open(path).convert('RGBA')).copy(); solid = a[..., 3] > 128
+    if 's2_e' in path:   # ten arkusz ma w tle brązową poświatę: jaśniejszą i trochę bardziej przezroczystą niż obrys
+        solid = (a[..., 3] >= 241) | ((a[..., 3] >= 222) & (a[..., :3].astype(int).sum(2) < 262)); solid = nd.binary_opening(solid, iterations=2)
+    lab, n = nd.label(nd.binary_dilation(solid, iterations=2)); sl = nd.find_objects(lab)
+    area = nd.sum(solid, lab, range(1, n + 1)); order = np.argsort(-area)
+    mains = sorted([(sl[i], i + 1) for i in order[:24]], key=lambda t: t[0][0].start + t[0][0].stop)
+    cells = [sorted(mains[r * 6:r * 6 + 6], key=lambda t: t[0][1].start) for r in range(4)]
+    cent = {l: ((s[0].start + s[0].stop) / 2, (s[1].start + s[1].stop) / 2) for r in cells for s, l in r}
+    member = {l: [l] for l in cent}
+    for i in range(1, n + 1):
+        if i in cent or area[i - 1] < 12: continue
+        y, x = [(q.start + q.stop) / 2 for q in sl[i - 1]]
+        def dist(l):
+            s = sl[l - 1]; dy = max(s[0].start - y, 0, y - s[0].stop); dx = max(s[1].start - x, 0, x - s[1].stop); return dy * dy + dx * dx
+        member[min(cent, key=dist)].append(i)
+    for r, name in enumerate(names):
+        rowbottom = max(s[0].stop for s, l in cells[r]); frames = []
+        for s, l in cells[r]:
+            keep = [k for k in member[l] if k == l or name not in ('idle', 'pet')]   # bez kresek ruchu
+            m = np.isin(lab, keep) & solid
+            ys, xs = np.where(m); x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+            base = rowbottom if name in AIR else s[0].stop
+            base -= 2
+            # faza siatki: najmniejsza zmienność koloru wewnątrz bloków 4x4
+            best = None
+            rgb = a[..., :3].astype(float) * m[..., None]
+            for py in range(P):
+                for px in range(P):
+                    Y = y0 - P + py; X = x0 - P + px; h = (y1 - Y + P) // P * P; w = (x1 - X + P) // P * P
+                    if Y < 0 or X < 0 or Y + h > a.shape[0] or X + w > a.shape[1]:
+                        pad = 8; R = np.pad(rgb, ((pad, pad), (pad, pad), (0, 0))); M = np.pad(m, pad); Y += pad; X += pad; off = pad
+                    else: R, M, off = rgb, m, 0
+                    b = R[Y:Y + h, X:X + w].reshape(h // P, P, w // P, P, 3); v = b.var(axis=(1, 3)).sum()
+                    if best is None or v < best[0]:
+                        mm = M[Y:Y + h, X:X + w].reshape(h // P, P, w // P, P)
+                        cnt = mm.sum(axis=(1, 3)); col = b.transpose(0, 2, 1, 3, 4).reshape(h // P, w // P, P * P, 3); mk = mm.transpose(0, 2, 1, 3).reshape(h // P, w // P, P * P)
+                        best = (v, col, mk, cnt, Y - off, X - off)
+            v, col, mk, cnt, Y, X = best
+            hh, ww = cnt.shape; o = np.zeros((hh, ww, 4), np.uint8)
+            for yy in range(hh):
+                for xx in range(ww):
+                    if cnt[yy, xx] >= P * P / 2:
+                        q = col[yy, xx][mk[yy, xx]]; o[yy, xx, :3] = q[np.abs(q - np.median(q, axis=0)).sum(1).argmin()]; o[yy, xx, 3] = 255
+            frames.append((o, int(round((base - Y) / P)), X))
+        # wspólne płótno, potem dopasowanie w poziomie do pierwszej klatki
+        def place(o, b, x):
+            c = np.zeros((H, W + 40, 4), np.uint8); y = GROUND - b
+            for yy in range(o.shape[0]):
+                if 0 <= y + yy < H: c[y + yy, x:x + o.shape[1]] = o[yy]
+            return c
+        def core(o): xs = np.where(o[..., 3].sum(0) > 0)[0]; return (xs.min() + xs.max()) // 2
+        ref = None; row = []
+        for o, b, X in frames:
+            x = (W + 40) // 2 - core(o)
+            if ref is None: c = place(o, b, x)
+            else:
+                cand = []
+                for d in range(-9, 10):
+                    if 0 <= x + d and x + d + o.shape[1] <= W + 40:
+                        c = place(o, b, x + d).astype(float); w = np.linspace(.4, 1.6, H)[:, None, None]
+                        cand.append(((np.abs(c - ref) * w).sum(), d))
+                c = place(o, b, x + min(cand)[1])
+            ref = c.astype(float) if ref is None or name in ('sit', 'sleep') else ref
+            row.append(c)
+        al = np.stack(row)[..., 3].max(axis=(0, 1)); xs = np.where(al > 0)[0]; mid = (xs.min() + xs.max() + 1) // 2; l = max(0, min(40, mid - W // 2))
+        print(name, 'szer', xs.max() - xs.min() + 1, 'góra', min(np.where(c[..., 3].any(1))[0].min() for c in row))
+        out[name] = [clean(c[:, l:l + W]) for c in row]
+rows = []
+for v in out.values():   # osobna paleta dla każdej animacji, żeby nie zgubić np. żółtej piłki
+    r = np.concatenate(v, 1); op = r[r[..., 3] > 0][:, :3]
+    pal = Image.fromarray(op[None]).quantize(96, method=Image.MAXCOVERAGE, dither=0)
+    q = np.asarray(Image.fromarray(r[..., :3]).quantize(palette=pal, dither=0).convert('RGB')); r = np.dstack([q, r[..., 3]]); r[r[..., 3] == 0] = 0; rows.append(r)
+arr = np.concatenate(rows)
+# skórka "Retro LCD": dwa odcienie i raster
+lum = arr[..., :3] @ np.array([.3, .59, .11]); yy, xx = np.indices(lum.shape)
+dark = (lum < 118) | ((lum < 158) & ((xx + yy) % 2 == 0))
+lcd = np.zeros_like(arr); lcd[...] = (199, 211, 158, 255); lcd[dark] = (34, 52, 38, 255); lcd[arr[..., 3] == 0] = 0
+icons = '../YokoPlugin/src/Images/'
+for i, n in enumerate(out):
+    for pre, src in (('', arr), ('lcd_', lcd)): Image.fromarray(src[i * H:(i + 1) * H]).save(f'frames/{pre}{n}.png', optimize=True)
+    for f in range(6):   # ikonki keypada 116x116, na dole miejsce na pasek
+        ic = Image.new('RGBA', (116, 116), (0, 0, 0, 255)); ic.alpha_composite(Image.fromarray(arr[i * H:(i + 1) * H, f * W:(f + 1) * W]), (10, 8)); ic.convert('RGB').save(f'{icons}pet_{n}_{f}.png', optimize=True)
+hp = Image.fromarray(arr[list(out).index('idle') * H:(list(out).index('idle') + 1) * H, :W]); hp = hp.crop(hp.getbbox()); q = max(hp.size)
+sq = Image.new('RGBA', (q, q), (0, 0, 0, 0)); sq.alpha_composite(hp, ((q - hp.width) // 2, q - hp.height)); big = sq.resize((q * 4, q * 4), 0)
+big.save('pet.ico', sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])
+c = Image.new('RGBA', (arr.shape[1], arr.shape[0]), (90, 130, 170, 255)); c.alpha_composite(Image.fromarray(arr))
+S = 'podglad_'   # podgląd klatek: podglad_f1.png
+prev = Image.new('RGBA', (W * 12, H * 11), (90, 130, 170, 255))
+for i in range(len(out)): prev.alpha_composite(Image.fromarray(arr[i * H:(i + 1) * H]), ((i % 2) * W * 6, (i // 2) * H))
+prev.alpha_composite(Image.fromarray(lcd[:H]), (0, H * 10)); prev.alpha_composite(Image.fromarray(lcd[7 * H:8 * H]), (W * 6, H * 10))
+prev.resize((prev.width * 3 // 2, prev.height * 3 // 2), 0).save(S + 'f1.png')

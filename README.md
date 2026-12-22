@@ -1,0 +1,33 @@
+# Yoko Tamagotchi
+
+Pixelowy piesek Yoko, który mieszka na pulpicie Windows. Trzeba go karmić, kąpać i się z nim bawić, a z czasem coraz bardziej Ci ufa.
+
+## Bez keypada
+
+Pobierz `JokoPet.exe` z zakładki **Releases** i uruchom. Nie wymaga instalacji ani uprawnień administratora.
+
+- Lewy klik głaszcze, przeciąganie przenosi, prawy klik otwiera kartę ze stanem.
+- Ikonka przy zegarze: karmienie, zabawa, kąpiel, sen, styl LCD, „Uruchamiaj z Windows”.
+
+## Z keypadem Logitech
+
+1. Zainstaluj Logi Options+ i podłącz keypad.
+2. Pobierz `YokoTamagotchi.lplug4` z zakładki **Releases** i otwórz go dwuklikiem.
+3. Jeśli wtyczka jest wyłączona, włącz ją w Options+ (jest niepodpisana, więc Logi pyta o zgodę).
+4. Przeciągnij folder **Yoko Tamagotchi** na przycisk. Aplikacja jest w paczce i uruchomi się sama.
+
+## Przeniesienie tej samej Yoko
+
+Stan jest w pliku `%LOCALAPPDATA%\JokoPet\joko.txt`. Zamknij Yoko na obu komputerach i skopiuj ten plik w to samo miejsce. Komputery nie synchronizują się same.
+
+## Budowanie ze źródeł
+
+```powershell
+.\build.ps1
+```
+
+Sama aplikacja buduje się kompilatorem wbudowanym w Windows (`JokoPet\build.ps1`), bez instalowania czegokolwiek. Wtyczka wymaga .NET 10 SDK i LogiPluginTool (`dotnet tool install --global LogiPluginTool`).
+
+- `JokoPet/`: aplikacja (C#, Windows Forms, .NET Framework 4.8). Skrypty `.py` służą tylko do przygotowania grafiki.
+- `YokoPlugin/`: wtyczka do Logi Options+ (.NET 10).
+- `JokoPet/tests.ps1`: testy więzi, pamięci i zapisu.
