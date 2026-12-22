@@ -51,6 +51,7 @@ namespace Loupedeck.YokoPlugin
         // Naciśnięcie przycisku: jeśli pieska nie ma na pulpicie, uruchamia aplikację
         public static void Send(String cmd) => Task.Run(() =>
         {
+            Upgrade();
             if (Ask(cmd, 400)) return;
             try
             {
@@ -61,13 +62,33 @@ namespace Loupedeck.YokoPlugin
             catch (Exception ex) { PluginLog.Error(ex, "Cannot start JokoPet"); }
         });
 
+        private static Int32 _upgraded;
+
+        // Po aktualizacji wtyczki na pulpicie może działać stara wersja programu: raz prosimy ją o zamknięcie i włączamy nową
+        public static void Upgrade()
+        {
+            if (Interlocked.Exchange(ref _upgraded, 1) == 1) return;
+            try
+            {
+                if (!YokoApp.IsOutdated("JokoPet", out var running) || running == null) return;
+                PluginLog.Info("Old JokoPet is running, replacing it");
+                Ask("quit", 500); // zapisuje stan przed zamknięciem
+                if (!running.WaitForExit(5000)) { PluginLog.Warning("Old JokoPet did not close"); return; }
+                var exe = YokoApp.PrepareExe("JokoPet");
+                Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) });
+                for (var i = 0; i < 20 && !Ask("state", 250); i++) Thread.Sleep(100);
+            }
+            catch (Exception ex) { PluginLog.Warning(ex, "Cannot replace old JokoPet"); }
+        }
+
         public static readonly (String id, String name, String sprite, Int32 frame)[] Items =
         {
             ("feed", "Nakarm", "eat", 2), ("play", "Baw się", "play", 5), ("bath", "Kąpiel", "bath", 3),
             ("sleep", "Drzemka", "sleep", 4), ("call", "Zawołaj", "run", 0), ("hide", "Schowaj / pokaż", "sit", 0), ("skin", "Styl LCD", "idle", 0),
+            ("play:slipper", "Klapek", "play_slipper", 3), ("play:hedgehog", "Jeżyk", "play_hedgehog", 5), ("play:long", "Długi jeż", "play_long", 2), ("play:ball", "Piłka", "play", 3),
         };
 
-        public static Double Stat(String id, PetState s) => id switch { "feed" => s.Hunger, "play" => s.Fun, "bath" => s.Clean, "sleep" or "nap" => s.Energy, "pet" => s.Trust, _ => -1 };
+        public static Double Stat(String id, PetState s) => id switch { "feed" => s.Hunger, "play" => s.Fun, "bath" => s.Clean, "sleep" or "nap" => s.Energy, "pet" => s.Trust, _ => id.StartsWith("play:") ? s.Fun : -1 };
 
         // Kafelki stanu: id, wartość; naciśnięcie robi to, co podnosi dany wskaźnik
         public static readonly (String id, String name, String action)[] Stats =
@@ -138,6 +159,7 @@ namespace Loupedeck.YokoPlugin
         {
             this.Stop();
             this._last = "";
+            this._tick = 0;
             this._timer = new Timer(_ => this.Poll(), null, 100, 400);
         }
 
@@ -153,6 +175,7 @@ namespace Loupedeck.YokoPlugin
             try
             {
                 this._tick++;
+                if (this._tick == 1) PetLink.Upgrade();
                 if (this._tick % 3 == 1) PetLink.Ask("state", 50);
                 var s = PetLink.State;
                 this._changed("pet");
@@ -185,6 +208,7 @@ namespace Loupedeck.YokoPlugin
                 var frame = !s.Running ? 4 : s.Sprite switch
                 {
                     "sleep" => 4 + this._tick / 3 % 2,
+                    "sleep_slipper" or "sleep_hedgehog" => this._tick / 3 % 2 * 4,
                     "idle" => this._tick % 8 == 7 ? 1 : 0,
                     "sit" => this._tick % 8 == 7 ? 5 : 4,
                     _ => this._tick % 6,
@@ -201,13 +225,14 @@ namespace Loupedeck.YokoPlugin
     //   [powrót]  Yoko     Brzuszek
     //   Humor     Energia  Czystość
     //   Więź      Akcje    Schowaj
-    // "Akcje" otwiera podmenu z opieką.
+    // "Akcje" otwiera podmenu z opieką, a w nim "Zabawki" wybór zabawki.
     public class YokoFolder : PluginDynamicFolder
     {
         private static readonly String[] Main = { "pet", "stat:hunger", "stat:fun", "stat:energy", "stat:clean", "stat:bond", "menu:actions", "hide" };
-        private static readonly String[] Actions = { "menu:back", "feed", "play", "sleep", "bath", "pet", "call", "skin" };
+        private static readonly String[] Actions = { "menu:back", "feed", "menu:toys", "sleep", "bath", "pet", "call", "skin" };
+        private static readonly String[] Toys = { "menu:actions", "play:slipper", "play:hedgehog", "play:long", "play:ball" };
         private readonly PetMenu _menu;
-        private Boolean _actions;
+        private String _page = "menu:back";
 
         public YokoFolder()
         {
@@ -220,7 +245,7 @@ namespace Loupedeck.YokoPlugin
 
         public override Boolean Activate()
         {
-            this._actions = false; // zawsze zaczynamy od stanu
+            this._page = "menu:back"; // zawsze zaczynamy od stanu
             this._menu.Start();
             return base.Activate();
         }
@@ -229,7 +254,7 @@ namespace Loupedeck.YokoPlugin
 
         public override IEnumerable<String> GetButtonPressActionNames(DeviceType deviceType)
         {
-            foreach (var id in this._actions ? Actions : Main) yield return this.CreateCommandName(id);
+            foreach (var id in this._page == "menu:actions" ? Actions : this._page == "menu:toys" ? Toys : Main) yield return this.CreateCommandName(id);
         }
 
         public override BitmapImage GetButtonImage(PluginImageSize imageSize) => PetLink.Draw(imageSize, "sit", 4, -1);
@@ -237,13 +262,15 @@ namespace Loupedeck.YokoPlugin
         public override String GetCommandDisplayName(String actionParameter, PluginImageSize imageSize) => actionParameter switch
         {
             "menu:actions" => "Akcje",
+            "menu:toys" => "Zabawki",
             "menu:back" => "Stan Yoko",
             _ => PetMenu.Name(actionParameter),
         };
 
         public override BitmapImage GetCommandImage(String actionParameter, PluginImageSize imageSize) => actionParameter switch
         {
-            "menu:actions" => YokoApp.Icon("stat_act", imageSize),
+            "menu:actions" => YokoApp.Icon(this._page == "menu:toys" ? "back" : "stat_act", imageSize),
+            "menu:toys" => PetLink.Draw(imageSize, "carry_slipper", 0, -1),
             "menu:back" => YokoApp.Icon("back", imageSize),
             _ => this._menu.Image(actionParameter, imageSize),
         };
@@ -252,7 +279,7 @@ namespace Loupedeck.YokoPlugin
         {
             if (actionParameter.StartsWith("menu:"))
             {
-                this._actions = actionParameter == "menu:actions";
+                this._page = actionParameter;
                 this.ButtonActionNamesChanged();
                 return;
             }

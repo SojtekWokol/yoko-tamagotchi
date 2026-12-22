@@ -62,7 +62,7 @@ class Card : Form
             }
             Px.Text(g, "Więź: " + P.B.Name, Px.F, Px.Ink, 7, 107, 0); Px.Text(g, (int)P.B.Trust + "%", Px.F, Px.Pink, LW - 7, 107, 2);
             Px.Text(g, "Charakter: " + P.T.Describe(), Px.F, Px.Ink, 7, 123, 0);
-            Px.Text(g, "Lubi: " + (P.B.FavName ?? "jeszcze nie wiadomo"), Px.F, Px.Ink, 7, 139, 0);
+            Px.Text(g, "Lubi: niebieski klapek" + (P.B.FavName == null ? "" : ", " + P.B.FavName), Px.F, Px.Ink, 7, 139, 0);
             String[] t = { "Nakarm", "Zabawa", "Kąpiel", P.Sleeping ? "Obudź" : "Drzemka" };
             for (int i = 0; i < 4; i++) { var r = Btn(i); Px.Box(g, Px.Ink, i == hot ? Px.Pink : Px.Tan, r.X, r.Y, r.Width, r.Height); Px.Text(g, t[i], Px.F, i == hot ? Color.White : Px.Ink, r.X + r.Width / 2, r.Y + 2, 1); }
         }

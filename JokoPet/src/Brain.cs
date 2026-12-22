@@ -57,14 +57,14 @@ partial class PetForm
             case "dig": found = rnd.NextDouble() < 0.35; Mode("dig", 5); break;
             case "bark": Bark(rnd.Next(3) == 0 ? "Hau! Hau!" : "Hau!"); break;
             case "zoom": zoom = 2 + rnd.Next(3); target = ZoomTarget(); Say("Wrrruuum!", 2); Mode("run", 1e9); break;
-            case "carry": target = Clamp(Cursor.Position.X); Mode("carry", 1e9); break;
-            case "ask": Say("Pobawisz się?", 4); Mode("ask", 9); break;
+            case "carry": toy = PickToy(); target = Clamp(Cursor.Position.X); Mode("carry", 1e9); break;
+            case "ask": Say(toy == "slipper" ? "Mam klapka! Pobawisz się?" : "Pobawisz się?", 4); Mode("ask", 9); break;
             case "visit": greetAfter = true; target = Clamp(Cursor.Position.X); Mode("walk", 1e9); break;
             case "greet": case "belly": case "paw": Mode(what, 0); break;
             case "nap": // ufna Yoko woli zasypiać blisko kursora
                 if (P.B.Step >= 3 && Math.Abs(Cursor.Position.X - x) > Cell && rnd.Next(2) == 0) { napAfter = true; target = Clamp(Cursor.Position.X); Mode("walk", 1e9); break; }
                 Nap(); break;
-            case "napnow": napT = (DayTime.Night ? 30 : 8) * 60 * (1 + rnd.NextDouble()); P.Sleeping = true; Mode("sleep", 1e9); break;
+            case "napnow": napT = (DayTime.Night ? 30 : 8) * 60 * (1 + rnd.NextDouble()); P.Sleeping = true; if (!debug) sleepToy = PickSleepToy(); Mode("sleep", 1e9); break;
             case "stretch": Mode("stretch", 2.3); break;
             default: target = Clamp(x + (rnd.NextDouble() - 0.5) * wa.Width * 0.5); Mode("walk", 1e9); break;
         }
@@ -150,15 +150,23 @@ partial class PetForm
         }
     }
 
+    // każda zabawka ma własny rytm
+    int PlayFrame()
+    {
+        if (toy == "slipper") return Loop(modeT, 0, .35, 1, .16, 2, .16, 1, .16, 2, .16, 3, .4, 2, .16, 3, .4, 4, .6);  // skubie i ciągnie futerko
+        if (toy == "hedgehog") return Loop(modeT, 0, .3, 1, .25, 2, .2, 3, .12, 4, .12, 3, .12, 4, .12, 3, .12, 4, .12, 5, .6); // potrząsa
+        return Loop(modeT, 0, .35, 1, .2, 2, .18, 3, .18, 4, .18, 3, .18, 2, .18, 1, .2, 5, .9);  // macha w górę i w dół
+    }
+
     String AnimNew(out int f)
     {
         switch (mode)
         {
-            case "carry": f = (int)(modeT * 10) % 6; return "carry";
+            case "carry": f = (int)(modeT * 10) % 6; return With("carry");
             case "greet": f = Loop(modeT, 0, .2, 1, .2, 2, .22, 3, .5, 4, .25, 5, .43); return "greet";
             case "belly": f = modeT < .25 ? 0 : modeT < .5 ? 1 : modeT < .8 ? 2 : modeT > modeLen - .5 ? 5 : Loop(modeT, 3, .4, 4, .4); return "belly";
             case "paw": f = modeT < .3 ? 0 : modeT < .55 ? 1 : modeT < .8 ? 2 : modeT > modeLen - .4 ? 5 : Loop(modeT, 3, .7, 4, .25); return "paw";
-            case "ask": f = Loop(modeT, 0, .7, 5, .9); return "play";
+            case "ask": f = toy == "slipper" ? Loop(modeT, 0, .7, 4, .9) : Loop(modeT, 0, .7, 5, .9); return With("play");
             case "sniff": f = 1 + (int)(modeT * 6) % 5; return "sniff";
             case "stretch": f = Loop(Math.Min(modeT, 2.29), 0, .3, 1, .25, 2, .5, 3, .75, 4, .25, 5, .3); return "stretch";
             case "dig": f = modeT < 0.35 ? 0 : modeT < 0.7 ? 1 : modeT > modeLen - 0.5 ? 5 : modeT < modeLen * 0.5 ? Loop(modeT, 2, .13, 1, .13) : Loop(modeT, 3, .13, 4, .13); return "dig";

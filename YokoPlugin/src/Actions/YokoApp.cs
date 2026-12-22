@@ -1,6 +1,7 @@
 namespace Loupedeck.YokoPlugin
 {
     using System;
+    using System.Diagnostics;
     using System.IO;
 
     // Uruchamianie aplikacji JokoPet dołączonej do wtyczki
@@ -16,18 +17,7 @@ namespace Loupedeck.YokoPlugin
             lock (StartLock)
             {
                 var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                var candidates = new[]
-                {
-                    String.IsNullOrEmpty(typeof(YokoApp).Assembly.Location) ? null : Path.Combine(Path.GetDirectoryName(typeof(YokoApp).Assembly.Location), app + ".exe"),
-                    Path.Combine(local, "Logi", "LogiPluginService", "Plugins", "YokoTamagotchi", "bin", app + ".exe"),
-                    Path.Combine(AppContext.BaseDirectory, app + ".exe"),
-                };
-                String src = null;
-                foreach (var c in candidates)
-                {
-                    if (c != null && File.Exists(c)) { src = c; break; }
-                }
-
+                var src = FindSource(app);
                 var dir = Path.Combine(local, app);
                 var dst = Path.Combine(dir, app + ".exe");
                 if (src != null)
@@ -37,7 +27,7 @@ namespace Loupedeck.YokoPlugin
                         Directory.CreateDirectory(dir);
                         var s = new FileInfo(src);
                         var d = new FileInfo(dst);
-                        if (!d.Exists || d.Length != s.Length || d.LastWriteTimeUtc < s.LastWriteTimeUtc)
+                        if (Differs(s, d))
                         {
                             File.Copy(src, dst, true);
                         }
@@ -51,6 +41,37 @@ namespace Loupedeck.YokoPlugin
                 if (File.Exists(dst)) return dst;
                 return src ?? throw new FileNotFoundException($"{app}.exe not found", dst);
             }
+        }
+
+        private static String FindSource(String app)
+        {
+            var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            var own = typeof(YokoApp).Assembly.Location;
+            var candidates = new[]
+            {
+                String.IsNullOrEmpty(own) ? null : Path.Combine(Path.GetDirectoryName(own), app + ".exe"),
+                Path.Combine(local, "Logi", "LogiPluginService", "Plugins", "YokoTamagotchi", "bin", app + ".exe"),
+                Path.Combine(AppContext.BaseDirectory, app + ".exe"),
+            };
+            foreach (var c in candidates) if (c != null && File.Exists(c)) return c;
+            return null;
+        }
+
+        private static Boolean Differs(FileInfo src, FileInfo dst) => !dst.Exists || dst.Length != src.Length || dst.LastWriteTimeUtc < src.LastWriteTimeUtc;
+
+        // Czy działa starsza kopia uruchomiona przez wtyczkę (programów uruchomionych skądinąd nie ruszamy)
+        internal static Boolean IsOutdated(String app, out Process running)
+        {
+            running = null;
+            var src = FindSource(app);
+            var dst = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), app, app + ".exe");
+            if (src == null || !Differs(new FileInfo(src), new FileInfo(dst))) return false;
+            foreach (var p in Process.GetProcessesByName(app))
+            {
+                try { if (String.Equals(p.MainModule?.FileName, dst, StringComparison.OrdinalIgnoreCase)) { running = p; return true; } }
+                catch (Exception) { /* proces innego użytkownika */ }
+            }
+            return false;
         }
 
         public static BitmapImage Icon(String name, PluginImageSize size)

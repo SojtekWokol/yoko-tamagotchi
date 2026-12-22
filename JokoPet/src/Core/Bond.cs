@@ -9,7 +9,7 @@ class Bond
     public const double DailyCap = 12;
     public static readonly int[] Steps = { 0, 20, 40, 60, 80 };
     public static readonly String[] Names = { "Nieufna", "Znajoma", "Przywiązana", "Ufna", "Najlepsza przyjaciółka" };
-    public static readonly String[] Plays = { "ball", "run", "dig" }, PlayNames = { "piłka", "gonitwa", "kopanie" };
+    public static readonly String[] Plays = { "ball", "run", "dig" }, PlayNames = { "zabawki", "gonitwa", "kopanie" };
 
     public double Trust = 20;
     public String Fav = "", LastPlay = "";
@@ -26,7 +26,7 @@ class Bond
 
     static double Points(String kind)
     {
-        switch (kind) { case "play": return 3; case "feed": case "accept": return 2; case "pet": case "wake": case "run": case "dig": return 1; }
+        switch (kind) { case "play": return 3; case "feed": case "accept": return 2; case "pet": case "bath": case "wake": case "run": case "dig": return 1; }
         return 0;
     }
 

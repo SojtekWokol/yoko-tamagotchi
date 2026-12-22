@@ -15,6 +15,7 @@ static class BondTests
         b = mk(); for (int i = 0; i < 3; i++) b.Good("play"); Ok(b.Trust == 31, "3 zabawy = +9 i +2 za dobry dzien");
         for (int i = 0; i < 9; i++) b.Good("play"); Ok(b.Trust == 32, "limit dzienny 12"); t = t.AddDays(1); b.Good("play"); Ok(b.Trust == 35, "nastepnego dnia limit od nowa");
         b = mk(); b.Trust = 38; Ok(b.Good("wake") == 0 && b.Step == 1, "zaufanie 39: brak progu 40"); Ok(b.Good("wake") == 2 && b.Step == 2, "zaufanie 40: prog od razu"); b.Trust = 39; Ok(b.Good("wake") == 0, "ponowne przekroczenie bez ogloszenia");
+        b = mk(); b.Good("bath"); Ok(b.Trust == 21, "kapiel = +1");
         b = mk(); for (int i = 0; i < 27; i++) b.Good("feed"); Ok(b.Events.Count == 20, "pamiec max 20 wpisow");
         b = mk(); for (int i = 0; i < 4; i++) b.Played("run"); Ok(b.Fav == "", "4 zabawy: brak ulubionej"); b.Played("ball"); Ok(b.Fav == "run", "5 zabaw: ulubiona gonitwa");
         for (int i = 0; i < 9; i++) b.Played("ball"); Ok(b.Fav == "run", "bez zmiany przed 3 dniami"); t = t.AddDays(3); b.Played("ball"); Ok(b.Fav == "ball", "po 3 dniach zmiana");

@@ -33,7 +33,8 @@ partial class PetForm : Form
     double x, y, vy, target; bool left, sit; double t;     // x = środek, y = wysokość łap nad ziemią (<0 = w górze)
     double lastTime, saveT, fullT, sayT, needT = 20, partT; String say; int drawnS = -1; long drawnKey; Bitmap bubble; String bubbleFor;
     bool hiddenByUser, hiddenByGame, moved; Point downAt; double grabDx, grabDy;
-    static readonly String[] Anims = { "idle", "walk", "sit", "sleep", "eat", "play", "happy", "bath", "sad", "dirty", "run", "pet", "bark", "dig", "sniff", "stretch", "greet", "belly", "carry", "paw" };
+    static readonly String[] Anims = { "idle", "walk", "sit", "sleep", "eat", "play", "happy", "bath", "sad", "dirty", "run", "pet", "bark", "dig", "sniff", "stretch", "greet", "belly", "carry", "paw",
+        "play_slipper", "play_hedgehog", "play_long", "carry_slipper", "carry_hedgehog", "carry_long", "sleep_slipper", "sleep_hedgehog" };
     const int FW = 96, FH = 84, FG = 82; // rozmiar klatki i linia łap
     const String RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
@@ -47,7 +48,7 @@ partial class PetForm : Form
             using (var s = asm.GetManifestResourceStream(n + ".png")) using (var b = new Bitmap(s)) src[n] = new Bitmap(b);
         var wa = Screen.PrimaryScreen.WorkingArea;
         x = wa.Left + wa.Width * 0.7;
-        if (P.Sleeping) Mode("sleep", 1e9);
+        if (P.Sleeping) { sleepToy = PickSleepToy(); Mode("sleep", 1e9); }
         BuildTray();
         timer.Tick += delegate { Tick(); };
     }
@@ -70,7 +71,8 @@ partial class PetForm : Form
         tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); tray.Text = "Piesek Yoko"; tray.Visible = true;
         var m = new ContextMenuStrip();
         m.Items.Add("Nakarm", null, delegate { Exec("feed"); });
-        m.Items.Add("Baw się", null, delegate { Exec("play"); });
+        var tm = new ToolStripMenuItem("Baw się"); m.Items.Add(tm);
+        foreach (var k in Toys) { var id = k.Id; tm.DropDownItems.Add(k.Name, null, delegate { Exec("play:" + id); }); }
         m.Items.Add("Wykąp", null, delegate { Exec("bath"); });
         var sl = m.Items.Add("Uśpij", null, delegate { Exec("sleep"); });
         m.Items.Add("Zawołaj do kursora", null, delegate { Exec("call"); });
@@ -109,20 +111,16 @@ partial class PetForm : Form
                 if (P.Hunger >= 96) { Say("Uff, brzuszek pełny!", 2.5); break; }
                 if (mode != "eat") { if (P.Hunger < 70) Good("feed"); Reward(P.Hunger); Mode("eat", 6); } break;
             case "play":
-                if (busy) break;
-                if (P.Energy < 12) { Say("Oczka mi się kleją…", 2.5); break; }
-                accepted = mode == "ask";
-                if (mode != "play" && mode != "ask" && Refuses(P.Fun)) break;
-                Wake(); if (mode != "play") { Reward(P.Fun); Mode("play", 7); } break;
+                Play(null); break;
             case "bath":
                 if (busy) break; Wake();
                 if (P.Clean >= 96) { Say("Przecież lśnię!", 2.5); break; }
-                if (mode != "bath") { Reward(P.Clean); Mode("bath", 7); } break;
+                if (mode != "bath") { if (P.Clean < 70) Good("bath"); Reward(P.Clean); Mode("bath", 7); } break;
             case "sleep":
                 if (busy) break;
                 if (P.Sleeping) { Wake(); Say("Uaaa… dzień dobry!", 2.5); }
                 else if (P.Energy >= 97) Say("Nie chce mi się spać!", 2.5);
-                else { P.Sleeping = true; napT = 0; Mode("sleep", 1e9); }
+                else { P.Sleeping = true; napT = 0; sleepToy = PickSleepToy(); Mode("sleep", 1e9); }
                 break;
             case "pet": Stroke(); break;
             case "call":
@@ -132,6 +130,8 @@ partial class PetForm : Form
             case "nap": // kafelek Energia: usypia, ale nigdy nie budzi
                 if (P.Sleeping) Say("Zzz… " + (int)P.Energy + "%", 2); else Exec("sleep"); break;
             default:
+                if (cmd.StartsWith("play:") && FindToy(cmd.Substring(5)) != null) Play(cmd.Substring(5));
+                if (debug && cmd.StartsWith("toy:")) { toy = cmd.Substring(4); sleepToy = toy; break; }
                 if (debug && cmd == "card") ShowCard();
                 if (debug && cmd == "sim") Simulate();
                 if (debug && cmd.StartsWith("do:")) { P.Sleeping = false; Start(cmd.Substring(3)); }
@@ -205,7 +205,7 @@ partial class PetForm : Form
         {
             case "idle":
                 if (WatchCursor(dt)) break;
-                if (P.Energy < 8) { napT = 0; P.Sleeping = true; Mode("sleep", 1e9); break; }
+                if (P.Energy < 8) { napT = 0; sleepToy = PickSleepToy(); P.Sleeping = true; Mode("sleep", 1e9); break; }
                 if ((needT -= dt) <= 0)
                 {
                     needT = 150 + rnd.NextDouble() * 120;
@@ -225,7 +225,7 @@ partial class PetForm : Form
                 else x += Math.Sign(d) * sp;
                 break;
             case "eat": P.Add(40 * dt / modeLen, 0, 0, -3 * dt / modeLen); Done(); break;
-            case "play": P.T.Lazy = Traits.C(P.T.Lazy - 0.04 * dt); P.Add(-3 * dt / modeLen, 40 * dt / modeLen, -7 * dt / modeLen, -7 * dt / modeLen); Done(); break;
+            case "play": P.T.Lazy = Traits.C(P.T.Lazy - 0.04 * dt); P.Add(-3 * dt / modeLen, (toy == "slipper" ? 50 : 40) * dt / modeLen, -7 * dt / modeLen, -7 * dt / modeLen); Done(); break;
             case "bath":
                 P.Clean = Math.Min(100, P.Clean + 110 * dt / modeLen);
                 if ((partT -= dt) <= 0) { partT = 0.25; Burst("bubble", 1); }
@@ -264,12 +264,13 @@ partial class PetForm : Form
             case "walk": f = (int)(modeT * 9) % 6; return "walk";
             case "run": f = (int)(modeT * 15) % 6; return "run";
             case "eat": f = modeT < 0.3 ? 0 : modeT > modeLen - 0.7 ? 5 : Loop(modeT - 0.3, 1, .16, 2, .2, 3, .16, 2, .2, 3, .16, 2, .2, 4, .35); return "eat";
-            case "play": f = Loop(modeT, 0, .22, 1, .14, 2, .14, 3, .16, 4, .16, 5, .35); return "play";
+            case "play": f = Loop(modeT, 0, .22, 1, .14, 2, .14, 3, .16, 4, .16, 5, .35); if (toy != "ball") f = PlayFrame(); return With("play");
             case "bath": f = Loop(modeT, 0, .3, 1, .18, 2, .18, 3, .18, 2, .18, 3, .18, 4, .25, 5, .35); return "bath";
             case "happy": f = Loop(modeT, 0, .1, 1, .09, 2, .1, 3, .12, 4, .1, 5, .15); return "happy";
             case "pet": f = Loop(modeT, 0, .15, 1, .15, 2, .15, 3, .3, 4, .15, 5, .15); return "pet";
             case "bark": case "dig": case "sniff": case "stretch": case "carry": case "ask": case "greet": case "belly": case "paw": return AnimNew(out f);
-            case "sleep": f = modeT < 1.6 ? (int)(modeT / 0.4) : Loop(modeT - 1.6, 4, 1.3, 5, 1.3); return "sleep";
+            case "sleep": if (modeT >= 1.6 && sleepToy != "") { f = Loop(modeT - 1.6, 0, .9, 2, .5, 4, .9, 2, .5); return "sleep_" + sleepToy; }
+                f = modeT < 1.6 ? (int)(modeT / 0.4) : Loop(modeT - 1.6, 4, 1.3, 5, 1.3); return "sleep";
             case "wake": f = Math.Max(0, 4 - (int)(modeT / 0.16)); return "sleep";
             case "drag": case "fall":
                 if (P.Sleeping) { f = 4; return "sleep"; }
@@ -312,7 +313,7 @@ partial class PetForm : Form
         if (say != null)
         {
             if (bubbleFor != say) { if (bubble != null) bubble.Dispose(); bubble = MakeBubble(say); bubbleFor = say; }
-            int hy = top + (a == "sleep" ? 28 : a == "happy" ? 2 : 10) * s;
+            int hy = top + (a.StartsWith("sleep") ? 28 : a == "happy" ? 2 : 10) * s;
             g.DrawImage(bubble, new Rectangle(cx - bubble.Width * bk / 2, Math.Max(0, hy - bubble.Height * bk), bubble.Width * bk, bubble.Height * bk), 0, 0, bubble.Width, bubble.Height, GraphicsUnit.Pixel);
         }
         cv.Push(Handle, wx - cx, wy - by - s);

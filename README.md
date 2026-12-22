@@ -7,6 +7,7 @@ Pixelowy piesek Yoko, który mieszka na pulpicie Windows. Trzeba go karmić, ką
 Pobierz `JokoPet.exe` z zakładki **Releases** i uruchom. Nie wymaga instalacji ani uprawnień administratora.
 
 - Lewy klik głaszcze, przeciąganie przenosi, prawy klik otwiera kartę ze stanem.
+- Zabawki: niebieski klapek z futerkiem (ulubiony), jeżyk, długi jeż i piłka. Wybór w menu ikonki przy zegarze → „Baw się”.
 - Ikonka przy zegarze: karmienie, zabawa, kąpiel, sen, styl LCD, „Uruchamiaj z Windows”.
 
 ## Z keypadem Logitech

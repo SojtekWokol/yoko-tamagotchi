@@ -3,7 +3,8 @@ from PIL import Image
 import numpy as np, os
 from scipy import ndimage as nd
 os.makedirs('frames', exist_ok=True)
-SHEETS = [t for t in [('gpt/s2_a.png', ['idle','walk','sit','sleep']), ('gpt/s2_b.png', ['eat','play','happy','bath']), ('gpt/s2_c.png', ['sad','dirty','run','pet']), ('gpt/s2_d.png', ['bark','dig','sniff','stretch']), ('gpt/s2_e.png', ['greet','belly','carry','paw'])] if os.path.exists(t[0])]
+SHEETS = [t for t in [('gpt/s2_a.png', ['idle','walk','sit','sleep']), ('gpt/s2_b.png', ['eat','play','happy','bath']), ('gpt/s2_c.png', ['sad','dirty','run','pet']), ('gpt/s2_d.png', ['bark','dig','sniff','stretch']), ('gpt/s2_e.png', ['greet','belly','carry','paw']),
+    ('gpt/s2_f.png', ['play_slipper','play_hedgehog','play_long','sleep_slipper']), ('gpt/s2_g.png', ['carry_slipper','carry_hedgehog','carry_long','sleep_hedgehog'])] if os.path.exists(t[0])]
 P = 3; W, H = 96, 84; GROUND = 82      # wielkość piksela w arkuszu i rozmiar klatki
 AIR = {'happy', 'run'}
 out = {}
@@ -33,8 +34,14 @@ def clean(c):
     return o[4:-4, 4:-4]
 for path, names in SHEETS:
     a = np.asarray(Image.open(path).convert('RGBA')).copy(); solid = a[..., 3] > 128
+    if a[..., 3].min() > 200:   # arkusz z białym tłem w kratkę: jasne i bezbarwne = tło (od brzegu oraz większe prześwity)
+        c = a[..., :3].astype(int); light = (c.min(2) > 236) & (c.max(2) - c.min(2) < 9); bl, bn = nd.label(light)
+        ar = nd.sum(light, bl, range(bn + 1)); edge = set(np.unique(np.r_[bl[0], bl[-1], bl[:, 0], bl[:, -1]])) - {0}
+        solid = ~np.isin(bl, [i for i in range(1, bn + 1) if i in edge or ar[i] > 35]); solid = nd.binary_opening(solid, iterations=1)
     if 's2_e' in path:   # ten arkusz ma w tle brązową poświatę: jaśniejszą i trochę bardziej przezroczystą niż obrys
-        solid = (a[..., 3] >= 241) | ((a[..., 3] >= 222) & (a[..., :3].astype(int).sum(2) < 262)); solid = nd.binary_opening(solid, iterations=2)
+        su = a[..., :3].astype(int).sum(2); solid = (a[..., 3] >= 241) | ((a[..., 3] >= 222) & (su < 262))
+        solid = ~nd.binary_propagation(~solid, mask=~solid | nd.binary_opening((a[..., 3] <= 246) & (su >= 300), iterations=3))   # poświata wlewa się od zewnątrz i staje na obrysie
+        solid = nd.binary_opening(solid, iterations=2)
     lab, n = nd.label(nd.binary_dilation(solid, iterations=2)); sl = nd.find_objects(lab)
     area = nd.sum(solid, lab, range(1, n + 1)); order = np.argsort(-area)
     mains = sorted([(sl[i], i + 1) for i in order[:24]], key=lambda t: t[0][0].start + t[0][0].stop)
