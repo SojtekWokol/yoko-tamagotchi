@@ -35,6 +35,7 @@ partial class PetForm
         a("bark", 2 + T.Social * 0.08);
         a("zoom", P.Energy > 45 ? 14 * active * m * fr : 0);
         a("carry", P.Fun < 75 && P.Energy > 20 ? T.Social * 0.2 * m * fb : 0);
+        a("toy", P.Energy > 20 ? (10 + 14 * active + (100 - P.Fun) * 0.15) * m : 0); // sama bierze zabawkę i się nią zajmuje
         a("visit", P.B.Step >= 2 ? T.Social * 0.15 * m : 0); // od progu "Przywiązana" sama przychodzi
         a("paw", P.B.Step >= 4 ? 5 : 0);
         a("nap", P.Energy < 85 ? T.Lazy * (DayTime.Night ? 0.9 : DayTime.Evening ? 0.3 : P.Energy < 45 ? 0.25 : 0.04) : 0);
@@ -52,19 +53,21 @@ partial class PetForm
         var wa = Screen.PrimaryScreen.WorkingArea; zoom = 0; called = cheered = napAfter = greetAfter = false;
         switch (what)
         {
-            case "rest": Mode("idle", 15 + rnd.NextDouble() * 20); break;
+            case "rest": if (HasBed && Math.Abs(bed.X - x) > Cell / 2 && rnd.Next(5) < 2) { target = Clamp(bed.X); Mode("walk", 1e9); break; } // poleżeć na swoim
+                Mode("idle", 15 + rnd.NextDouble() * 20); break;
             case "sniff": target = Clamp(x + (rnd.Next(2) * 2 - 1) * (2 + rnd.NextDouble() * 3) * Cell); Mode("sniff", 1e9); break;
             case "dig": found = rnd.NextDouble() < 0.35; Mode("dig", 5); break;
             case "bark": Bark(rnd.Next(3) == 0 ? "Hau! Hau!" : "Hau!"); break;
             case "zoom": zoom = 2 + rnd.Next(3); target = ZoomTarget(); Say("Wrrruuum!", 2); Mode("run", 1e9); break;
-            case "carry": toy = PickToy(); target = Clamp(Cursor.Position.X); Mode("carry", 1e9); break;
+            case "carry": Fetch(PickToy(), "ask"); break;
+            case "toy": Fetch(PickToy(), "wander"); break;
             case "ask": Say(toy == "slipper" ? "Mam klapka! Pobawisz się?" : "Pobawisz się?", 4); Mode("ask", 9); break;
             case "visit": greetAfter = true; target = Clamp(Cursor.Position.X); Mode("walk", 1e9); break;
             case "greet": case "belly": case "paw": Mode(what, 0); break;
             case "nap": // ufna Yoko woli zasypiać blisko kursora
-                if (P.B.Step >= 3 && Math.Abs(Cursor.Position.X - x) > Cell && rnd.Next(2) == 0) { napAfter = true; target = Clamp(Cursor.Position.X); Mode("walk", 1e9); break; }
+                if (P.B.Step >= 3 && Math.Abs(Cursor.Position.X - x) > Cell && rnd.Next(4) == 0) { napAfter = true; target = Clamp(Cursor.Position.X); Mode("walk", 1e9); break; }
                 Nap(); break;
-            case "napnow": napT = (DayTime.Night ? 30 : 8) * 60 * (1 + rnd.NextDouble()); P.Sleeping = true; if (!debug) sleepToy = PickSleepToy(); Mode("sleep", 1e9); break;
+            case "napnow": GoSleep((DayTime.Night ? 30 : 8) * 60 * (1 + rnd.NextDouble())); break;
             case "stretch": Mode("stretch", 2.3); break;
             default: target = Clamp(x + (rnd.NextDouble() - 0.5) * wa.Width * 0.5); Mode("walk", 1e9); break;
         }
@@ -99,7 +102,7 @@ partial class PetForm
     // koniec chodzenia albo biegu
     void Arrived()
     {
-        if (mode != "run") { if (napAfter) { napAfter = false; Nap(); } else if (greetAfter) { greetAfter = false; Mode("greet", 0); Burst("heart", 2); } else Mode("idle", Pause()); return; }
+        if (mode != "run") { if (napAfter) { napAfter = false; planNap = (DayTime.Night ? 30 : 8) * 60 * (1 + rnd.NextDouble()); sleepToy = ""; Doze(); } else if (greetAfter) { greetAfter = false; Mode("greet", 0); Burst("heart", 2); } else Mode("idle", Pause()); return; }
         if (zoom > 0 && --zoom > 0) { target = ZoomTarget(); Mode("run", 1e9); return; }
         if (called) { called = false; P.B.Played("run"); Good("run"); }
         Burst("heart", 3); Mode("happy", 1.32);
@@ -125,11 +128,12 @@ partial class PetForm
     {
         switch (mode)
         {
-            case "sniff": case "carry":
-                double sp = (mode == "sniff" ? 14 : 34) * S * dt, d = target - x; if (Math.Abs(d) > 1) left = d < 0;
+            case "sniff": case "carry": case "tobed":
+                if (GoingToSleep) { if (!HasBed) { Doze(); break; } target = Clamp(bed.X); }
+                double sp = (mode == "sniff" ? 14 : bringBack ? 90 : GoingToSleep && Math.Abs(target - x) > 2 * Cell ? 90 : 34) * S * dt, d = target - x; if (Math.Abs(d) > 1) left = d < 0;
                 if (Math.Abs(d) > sp) { x += Math.Sign(d) * sp; break; }
                 x = target;
-                if (mode == "carry") Start("ask");
+                if (mode != "sniff") Delivered();
                 else if (rnd.NextDouble() < P.T.Curious * 0.004) Start("dig");
                 else Mode("idle", Pause());
                 break;

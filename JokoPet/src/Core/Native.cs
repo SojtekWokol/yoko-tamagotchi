@@ -31,6 +31,9 @@ static class W
     [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr o);
     [DllImport("gdi32.dll")] public static extern IntPtr CreateDIBSection(IntPtr dc, ref BITMAPINFO bi, uint usage, out IntPtr bits, IntPtr sec, uint off);
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int ht, uint flags);
+    // na wierzch, bez zabierania fokusu
+    public static void Raise(System.Windows.Forms.Form f) { if (f.Visible) SetWindowPos(f.Handle, new IntPtr(-1), 0, 0, 0, 0, 0x13); }
     [DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int state);
 }
 

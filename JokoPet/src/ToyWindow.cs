@@ -1,0 +1,94 @@
+// Zabawka albo legowisko na pulpicie: małe okienko z grawitacją, które można przeciągnąć i rzucić
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Windows.Forms;
+
+class ToyWindow : Form
+{
+    public readonly String Id;
+    public double X, Y, Vx, Vy;          // X = środek, Y = wysokość nad ziemią (<0 = w górze)
+    public bool Held, Dragged;           // Held = Yoko ma ją w pyszczku albo się nią bawi
+    public Action<ToyWindow> Thrown, Clicked, Settled;
+    public Func<double, int> Lift;       // o ile pikseli wyżej leży, gdy jest na legowisku
+    readonly Bitmap img, lcd; readonly float dpi; readonly double bounce;
+    Canvas cv; int scale; long key; bool moved, moving = true; Point downAt; double gx, gy;
+    readonly List<KeyValuePair<double, Point>> track = new List<KeyValuePair<double, Point>>();
+    readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+
+    public ToyWindow(String id, Bitmap a, Bitmap b, float d)
+    {
+        Id = id; img = a; lcd = b; dpi = d; bounce = id == "ball" ? 0.62 : 0.22;
+        FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; TopMost = true; Text = "JokoToy"; Cursor = Cursors.Hand;
+    }
+    protected override CreateParams CreateParams
+    { get { var c = base.CreateParams; c.ExStyle |= 0x80000 | 0x80 | 0x08000000 | 0x8; return c; } }
+    protected override bool ShowWithoutActivation { get { return true; } }
+
+    public int ImgWidth { get { return img.Width; } }
+    public bool Moving { get { return moving || Dragged; } }
+    public bool OnFloor { get { return !Dragged && Y > -2; } }
+    public void Put(double x, double y) { X = x; Y = y; Vx = Vy = 0; moving = true; }
+
+    // jeden krok ruchu; s = wielkość piksela, taka sama jak u Yoko
+    public void Step(double dt, int s, bool retro)
+    {
+        var wa = Screen.PrimaryScreen.WorkingArea; double m = img.Width * s / 2.0 + 2;
+        if (!Held && !Dragged && moving)
+        {
+            Vy += 2600 * dpi * dt; X += Vx * dt; Y += Vy * dt;
+            if (Y >= 0)
+            {
+                Y = 0; Vy = Vy > 260 * dpi ? -Vy * bounce : 0;
+                Vx *= Math.Pow(Id == "ball" ? 0.35 : 0.004, dt); // piłka się toczy, reszta szybko hamuje
+                if (Vy == 0 && Math.Abs(Vx) < 12 * dpi) { Vx = 0; moving = false; if (Settled != null) Settled(this); }
+            }
+            if (X < wa.Left + m || X > wa.Right - m) Vx = -Vx * 0.5;
+        }
+        X = Math.Max(wa.Left + m, Math.Min(wa.Right - m, X));
+        if (Visible) Draw(s, retro);
+    }
+
+    public void Draw(int s, bool retro)
+    {
+        if (cv == null || scale != s) { if (cv != null) cv.Dispose(); cv = new Canvas(img.Width * s, img.Height * s); scale = s; key = 0; }
+        int px = (int)Math.Round(X) - cv.Wd / 2, py = (int)Math.Round(Screen.PrimaryScreen.WorkingArea.Bottom + Y) - s - cv.Ht - (Lift == null || Dragged ? 0 : (int)(Lift(X) * Math.Max(0, 1 + Y / (90 * dpi))));
+        long k = 1 + px * 100003L + py * 11L + (retro ? 5 : 0); if (k == key) return; key = k;
+        Px.Sharp(cv.G); cv.G.Clear(Color.Transparent);
+        cv.G.DrawImage(retro ? lcd : img, new Rectangle(0, 0, cv.Wd, cv.Ht), 0, 0, img.Width, img.Height, GraphicsUnit.Pixel);
+        cv.Push(Handle, px, py);
+    }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Left) return;
+        downAt = Cursor.Position; moved = false; gx = X - downAt.X; gy = Y - downAt.Y; track.Clear(); Capture = true;
+    }
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Left || Held) return;
+        var c = Cursor.Position; if (!moved && Math.Abs(c.X - downAt.X) + Math.Abs(c.Y - downAt.Y) <= 6) return;
+        moved = Dragged = true; X = c.X + gx; Y = Math.Min(0, c.Y + gy);
+        double now = clock.Elapsed.TotalSeconds; track.Add(new KeyValuePair<double, Point>(now, c)); track.RemoveAll(q => now - q.Key > 0.12);
+    }
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Left) return;
+        if (moved) Release(); else if (Clicked != null) Clicked(this);
+    }
+    protected override void OnMouseCaptureChanged(EventArgs e) { if (Dragged && !Capture) Release(); base.OnMouseCaptureChanged(e); }
+
+    void Release()
+    {
+        if (!Dragged) return; Dragged = moved = false;
+        double now = clock.Elapsed.TotalSeconds, vx = 0, vy = 0; track.RemoveAll(q => now - q.Key > 0.12);
+        if (track.Count > 1) { var a = track[0]; var b = track[track.Count - 1]; double d = Math.Max(0.02, b.Key - a.Key); vx = (b.Value.X - a.Value.X) / d; vy = (b.Value.Y - a.Value.Y) / d; }
+        Fling(vx, vy);
+    }
+    public void Fling(double vx, double vy)
+    {
+        double mx = 2600 * dpi; Vx = Math.Max(-mx, Math.Min(mx, vx)); Vy = Math.Max(-mx, Math.Min(mx, vy)); moving = true;
+        if (Math.Abs(Vx) + Math.Abs(Vy) > 450 * dpi && Thrown != null) Thrown(this);
+    }
+    protected override void Dispose(bool d) { if (d && cv != null) { cv.Dispose(); cv = null; } base.Dispose(d); }
+}

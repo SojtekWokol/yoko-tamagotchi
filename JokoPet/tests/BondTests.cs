@@ -28,6 +28,7 @@ static class BondTests
         Ok(p2.B.Trust == 56 && p2.Xp == p1.Xp && p2.AwayHours > 167, "7 dni nieobecnosci: zaufanie i XP bez zmian"); p2.Save(); Ok(new Pet(f).AwayHours < 0.1, "drugie wlaczenie nie wita ponownie");
         File.WriteAllText(f, "hunger=50\r\nxp=100\r\n"); p2 = new Pet(f); Ok(p2.B.Trust == 20 && p2.Xp == 100, "stary zapis 0.2 sie wczytuje");
         p2 = new Pet(f) { Sleeping = true, Energy = 40 }; p2.Advance(0.2); Ok(Math.Abs(p2.Energy - 70) < 0.01, "12 minut drzemki = +30 energii"); File.Delete(f);
+        p1 = new Pet(f) { ToysAway = true, ToyPos = "slipper:0.31,bed:0.9" }; p1.Save(); p2 = new Pet(f); Ok(p2.ToysAway && p2.ToyPos == "slipper:0.31,bed:0.9", "miejsca zabawek i legowiska zapamietane"); File.Delete(f);
         Console.WriteLine(bad == 0 ? "WSZYSTKO OK" : bad + " BLEDOW"); return bad;
     }
 }

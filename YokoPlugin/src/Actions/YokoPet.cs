@@ -85,7 +85,7 @@ namespace Loupedeck.YokoPlugin
         {
             ("feed", "Nakarm", "eat", 2), ("play", "Baw się", "play", 5), ("bath", "Kąpiel", "bath", 3),
             ("sleep", "Drzemka", "sleep", 4), ("call", "Zawołaj", "run", 0), ("hide", "Schowaj / pokaż", "sit", 0), ("skin", "Styl LCD", "idle", 0),
-            ("play:slipper", "Klapek", "play_slipper", 3), ("play:hedgehog", "Jeżyk", "play_hedgehog", 5), ("play:long", "Długi jeż", "play_long", 2), ("play:ball", "Piłka", "play", 3),
+            ("play:slipper", "Klapek", "play_slipper", 3), ("play:hedgehog", "Jeżyk", "play_hedgehog", 5), ("play:long", "Długi jeż", "play_long", 2), ("play:ball", "Piłka", "play", 3), ("toys", "Schowaj / rozłóż", "carry_slipper", 2),
         };
 
         public static Double Stat(String id, PetState s) => id switch { "feed" => s.Hunger, "play" => s.Fun, "bath" => s.Clean, "sleep" or "nap" => s.Energy, "pet" => s.Trust, _ => id.StartsWith("play:") ? s.Fun : -1 };
@@ -230,7 +230,7 @@ namespace Loupedeck.YokoPlugin
     {
         private static readonly String[] Main = { "pet", "stat:hunger", "stat:fun", "stat:energy", "stat:clean", "stat:bond", "menu:actions", "hide" };
         private static readonly String[] Actions = { "menu:back", "feed", "menu:toys", "sleep", "bath", "pet", "call", "skin" };
-        private static readonly String[] Toys = { "menu:actions", "play:slipper", "play:hedgehog", "play:long", "play:ball" };
+        private static readonly String[] Toys = { "menu:actions", "play:slipper", "play:hedgehog", "play:long", "play:ball", "toys" };
         private readonly PetMenu _menu;
         private String _page = "menu:back";
 
