@@ -6,9 +6,10 @@ os.makedirs('frames', exist_ok=True)
 SHEETS = [t for t in [('gpt/s2_a.png', ['idle','walk','sit','sleep']), ('gpt/s2_b.png', ['eat','play','happy','bath']), ('gpt/s2_c.png', ['sad','dirty','run','pet']), ('gpt/s2_d.png', ['bark','dig','sniff','stretch']), ('gpt/s2_e.png', ['greet','belly','carry','paw']),
     ('gpt/s2_f.png', ['play_slipper','play_hedgehog','play_long','sleep_slipper']), ('gpt/s2_g.png', ['carry_slipper','carry_hedgehog','carry_long','sleep_hedgehog']),
     ('gpt/s2_h.png', ['treat_sausage','treat_stick','treat_biscuit','treat_carrot']),
-    ('gpt/s2_i.png', ['play_deer','carry_deer','gift','sleep_deer']), ('gpt/s2_j.png', ['rummage'])] if os.path.exists(t[0])]
+    ('gpt/s2_i.png', ['play_deer','carry_deer','gift','sleep_deer']), ('gpt/s2_j.png', ['rummage']),
+    ('gpt/s2_k.png', ['spin','dead']), ('gpt/s2_l.png', ['cat_idle','cat_walk','cat_run','cat_sit']), ('gpt/s2_m.png', ['cat_sleep','cat_carry','cat_pounce','cat_stretch'])] if os.path.exists(t[0])]
 P = 3; W, H = 96, 84; GROUND = 82      # wielkość piksela w arkuszu i rozmiar klatki
-AIR = {'happy', 'run'}
+AIR = {'happy', 'run', 'cat_run', 'cat_pounce', 'cat_carry'}
 out = {}
 def clean(c):
     """Wygładza sylwetkę i rysuje obrys od nowa: równa linia 1 px bez ząbków."""
@@ -34,6 +35,18 @@ def clean(c):
     L = res.sum(2); warm = r1 & (res[..., 0] > res[..., 2]) & (L > 215); res[warm] *= (215 / L[warm])[:, None]   # równie ciemny obrys na ogonie
     o = np.dstack([res, m * 255.]).astype(np.uint8); o[~m] = 0
     return o[4:-4, 4:-4]
+THIN = {'spin', 'dead'}; RECOLOR = {'rummage', 'gift'}   # nowsze arkusze mają grubszy i prawie czarny obrys
+def match(c, name):
+    """Obrys taki sam jak u Yoko w starszych arkuszach: cieńszy o piksel i ciepły brąz."""
+    thin = name in THIN or name.startswith('cat_')
+    if not thin and name not in RECOLOR: return c
+    c = c.copy(); m = c[..., 3] > 0; cross = nd.generate_binary_structure(2, 1)
+    if thin:
+        lab, n = nd.label(m); big = np.isin(lab, [i for i in range(1, n + 1) if (lab == i).sum() >= 60])
+        m = (m & ~big) | nd.binary_erosion(big, cross); c[~m] = 0; c = np.roll(c, 1, axis=0); m = np.roll(m, 1, axis=0)
+    rim = m & ~nd.binary_erosion(m, cross); v = c[..., :3].astype(float); dark = m & (v.sum(2) < 190)
+    line = nd.binary_propagation(rim & dark, mask=dark); med = np.median(v[line], axis=0)
+    v[line] = v[line] * .35 + med * .65 + np.array([84, 41, 54]) - med; c[..., :3] = np.clip(v, 0, 255).astype(np.uint8); return c
 for path, names in SHEETS:
     a = np.asarray(Image.open(path).convert('RGBA')).copy(); solid = a[..., 3] > 128
     if a[..., 3].min() > 200:   # arkusz z białym tłem w kratkę: jasne i bezbarwne = tło (od brzegu oraz większe prześwity)
@@ -105,11 +118,15 @@ for path, names in SHEETS:
                         c = place(o, b, x + d).astype(float); w = np.linspace(.4, 1.6, H)[:, None, None]
                         cand.append(((np.abs(c - ref) * w).sum(), d))
                 c = place(o, b, x + min(cand)[1])
-            ref = c.astype(float) if ref is None or name in ('sit', 'sleep') else ref
+            ref = c.astype(float) if ref is None or name in ('sit', 'sleep', 'spin', 'cat_sit') else ref
             row.append(c)
         al = np.stack(row)[..., 3].max(axis=(0, 1)); xs = np.where(al > 0)[0]; mid = (xs.min() + xs.max() + 1) // 2; l = max(0, min(40, mid - W // 2))
         print(name, 'szer', xs.max() - xs.min() + 1, 'góra', min(np.where(c[..., 3].any(1))[0].min() for c in row))
-        out[name] = [clean(c[:, l:l + W]) for c in row]
+        out[name] = [match(clean(c[:, l:l + W]), name) for c in row]
+from tone import tone, stats   # te same kolory futra i obrysu we wszystkich pozach
+ref = stats(out['idle'])
+for n in out:
+    if n != 'idle' and not n.startswith('cat_'): out[n] = tone(out[n], ref)
 rows = []
 for v in out.values():   # osobna paleta dla każdej animacji, żeby nie zgubić np. żółtej piłki
     r = np.concatenate(v, 1); op = r[r[..., 3] > 0][:, :3]
@@ -135,7 +152,7 @@ sq = Image.new('RGBA', (q, q), (0, 0, 0, 0)); sq.alpha_composite(hp, ((q - hp.wi
 big.save('pet.ico', sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])
 c = Image.new('RGBA', (arr.shape[1], arr.shape[0]), (90, 130, 170, 255)); c.alpha_composite(Image.fromarray(arr))
 S = 'podglad_'
-prev = Image.new('RGBA', (W * 12, H * 11), (90, 130, 170, 255))
+prev = Image.new('RGBA', (W * 12, H * 26), (90, 130, 170, 255))
 for i in range(len(out)): prev.alpha_composite(Image.fromarray(arr[i * H:(i + 1) * H]), ((i % 2) * W * 6, (i // 2) * H))
-prev.alpha_composite(Image.fromarray(lcd[:H]), (0, H * 10)); prev.alpha_composite(Image.fromarray(lcd[7 * H:8 * H]), (W * 6, H * 10))
+prev.alpha_composite(Image.fromarray(lcd[:H]), (0, H * 25)); prev.alpha_composite(Image.fromarray(lcd[7 * H:8 * H]), (W * 6, H * 25))
 prev.resize((prev.width * 3 // 2, prev.height * 3 // 2), 0).save(S + 'f1.png')

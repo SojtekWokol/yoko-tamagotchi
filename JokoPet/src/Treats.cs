@@ -28,14 +28,14 @@ partial class PetForm
         w.Put(c.X + (rnd.NextDouble() - 0.5) * 40 * S * Math.Min(1, treats.Count), Math.Max(-wa.Height * 0.7, Math.Min(-60 * S, c.Y - wa.Bottom)));
         treats.Add(w); w.Step(0, S, P.Lcd); ShowToys();
         if (P.Sleeping) { Wake(); Say("Hm? Czuję smaczka!", 2); }
-        else if (P.Hunger >= Full) Say("Zostawię na później!", 2.5);
+        else if (P.Hunger >= Full && !Learning) Say("Zostawię na później!", 2.5);
     }
 
     // wołane w każdym kroku: jeśli Yoko nie jest zajęta, leci do najbliższego smaczka
     void SeekTreat()
     {
-        if (treats.Count == 0 || P.Hunger >= Full || P.Sleeping) return;
-        bool free = mode == "idle" || mode == "perch" || mode == "climb" || mode == "walk" || mode == "run" || mode == "sniff" || mode == "bark" || mode == "stretch" || mode == "happy" || mode == "pet" || mode == "greet"
+        if (treats.Count == 0 || P.Hunger >= Full && !Learning || P.Sleeping) return;
+        bool free = mode == "idle" || mode == "puzzled" || mode == "perch" || mode == "climb" || mode == "walk" || mode == "run" || mode == "sniff" || mode == "bark" || mode == "stretch" || mode == "happy" || mode == "pet" || mode == "greet"
             || mode == "carry" && plan != "sleep" || mode == "ask" || mode == "play" && solo || mode == "fetch" && plan != "sleep" && plan != "play";
         if (!free) return;
         ToyWindow best = null; foreach (var w in treats) if (best == null || Math.Abs(w.X - x) < Math.Abs(best.X - x)) best = w;
@@ -56,7 +56,7 @@ partial class PetForm
     {
         P.Add(eating.Food * dt / modeLen, eating.Fun * dt / modeLen, 0, -1 * dt / modeLen);
         if (modeT <= modeLen) return;
-        Burst("heart", 3); Good("treat"); Mode("idle", 2 + rnd.NextDouble() * 3); P.Save();
+        Burst("heart", 3); Good("treat"); Mode("idle", 2 + rnd.NextDouble() * 3); Taught(); P.Save();
     }
     // wącha, podnosi, gryzie i gryzie, oblizuje się
     int TreatFrame()

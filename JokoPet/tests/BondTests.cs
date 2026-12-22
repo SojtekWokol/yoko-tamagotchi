@@ -34,6 +34,8 @@ static class BondTests
         Func<int, int, int, int, Ledges.RECT> rc = (l, tp, r, bt) => new Ledges.RECT { L = l, T = tp, R = r, B = bt }; Func<List<Ledges.RECT>, String> fr = q => String.Join(" ", Ledges.Free(100, 0, 1000, q).Select(z => z.X + "-" + z.Y));
         Ok(fr(new List<Ledges.RECT>()) == "0-1000" && fr(new List<Ledges.RECT> { rc(300, 50, 500, 400) }) == "0-300 500-1000", "krawedz okna minus okno nad nia");
         Ok(fr(new List<Ledges.RECT> { rc(-50, 0, 200, 900), rc(800, 100, 1200, 300), rc(400, 120, 600, 300) }) == "200-800" && fr(new List<Ledges.RECT> { rc(-5, 0, 1005, 900) }) == "", "zaslonieta krawedz znika, nizsze okno nie przeszkadza");
+        p1 = new Pet(f) { Mute = true, Snow = true, NoFriend = true, Wear = "bowgold" }; p1.Tricks["spin"] = 2; p1.Save(); p2 = new Pet(f); Ok(p2.Mute && p2.Snow && p2.NoFriend && p2.Wear == "bowgold" && p2.Tricks["spin"] == 2 && p2.Tricks["sit"] == 3 && p2.Tricks["dead"] == 0, "sztuczki, dodatek i ustawienia zapamietane"); File.Delete(f);
+        p1 = new Pet(f); { double t0 = p1.B.Trust; p1.B.Good("trick"); double t1 = p1.B.Trust; p1.B.Good("trick"); Ok(t1 == t0 + 1 && p1.B.Trust == t1, "sztuczka daje wiez raz na 10 minut"); } File.Delete(f);
         p1 = new Pet(f) { NoWindows = true }; p1.Save(); Ok(new Pet(f).NoWindows, "wylaczone spacery zapamietane"); File.Delete(f);
         p1 = new Pet(f) { Deer = true, XmasMode = 2 }; p1.Save(); p2 = new Pet(f); Ok(p2.Deer && p2.XmasMode == 2, "reniferek i ustawienie swiat zapamietane"); File.Delete(f);
         Func<int, int, String> se = (m, d) => { Season.Force = new DateTime(2026, m, d); return (Season.Xmas ? "S" : "-") + (Season.GiftTime ? "P" : "-"); };

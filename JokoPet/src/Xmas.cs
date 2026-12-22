@@ -18,7 +18,7 @@ partial class PetForm
     void LoadXmas()
     {
         var asm = Assembly.GetExecutingAssembly();
-        foreach (var n in new[] { "hat", "lcd_hat", "toy_tree", "lcd_toy_tree", "toy_tree2", "lcd_toy_tree2", "toy_gift", "lcd_toy_gift", "toy_box", "lcd_toy_box" })
+        foreach (var n in new[] { "wear_bow", "lcd_wear_bow", "wear_bowblue", "lcd_wear_bowblue", "wear_flowers", "lcd_wear_flowers", "wear_bowgold", "lcd_wear_bowgold", "hat", "lcd_hat", "toy_tree", "lcd_toy_tree", "toy_tree2", "lcd_toy_tree2", "toy_gift", "lcd_toy_gift", "toy_box", "lcd_toy_box" })
             using (var s = asm.GetManifestResourceStream(n + ".png")) using (var b = new Bitmap(s)) src[n] = new Bitmap(b);
         using (var r = new StreamReader(asm.GetManifestResourceStream("heads.txt")))
             for (String l; (l = r.ReadLine()) != null; )
@@ -43,7 +43,7 @@ partial class PetForm
     {
         bool on = !Xmas; P.XmasMode = on == Season.Xmas ? 0 : on ? 1 : 2;
         if (mode == "togift" || mode == "gift") Mode("idle", 3);
-        ShowToys(); if (on && !P.Sleeping) { Say("Ho, ho, hau!", 3); Burst("heart", 3); }
+        ShowToys(); if (on && !P.Sleeping) { Say("Ho, ho, ho!", 3); Burst("heart", 3); }
     }
 
     // czapka: osobny rysunek nakładany na główkę, 9 gotowych obrotów co 10 stopni
@@ -85,9 +85,9 @@ partial class PetForm
     void ToggleMeeting()
     {
         meeting = !meeting; if (meeting && card != null) card.Close();
-        tray.Text = meeting ? "Yoko: tryb spotkania" : "Piesek Yoko";
-        if (meeting) { say = null; parts.Clear(); }
+        TrayText();
+        if (meeting) { Sound.Stop(); say = null; parts.Clear(); }
         ApplyVisible();
-        if (!meeting && !Away && !P.Sleeping && (mode == "idle" || mode == "walk")) { Mode("greet", 0); Say("Już po? Hau!", 2.5); }
+        if (!meeting && !Away && !P.Sleeping && (mode == "idle" || mode == "walk")) { Mode("greet", 0); Say("Już po?", 2.5); }
     }
 }

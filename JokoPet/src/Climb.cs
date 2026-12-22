@@ -98,7 +98,7 @@ partial class PetForm
         }
         return true;
     }
-    void FallOff() { ledge = null; hop = null; vy = 0; if (!P.Sleeping) Say("Ojej!", 1.5); Mode("fall", 1e9); }
+    void FallOff() { scared = !P.Sleeping; ledge = null; hop = null; vy = 0; if (!P.Sleeping) Say("Ojej!", 1.5); Mode("fall", 1e9); }
 
     // spadając (także upuszczona myszką) ląduje na pierwszej krawędzi po drodze
     List<Ledge> under = new List<Ledge>(); double underAt = -9;
@@ -111,12 +111,12 @@ partial class PetForm
     }
 
     // te zajęcia są na ziemi, więc najpierw zeskakuje
-    bool OnGroundOnly { get { return mode == "fetch" || mode == "hunt" || mode == "togift" || mode == "tobed" || mode == "run" || mode == "carry" || mode == "rummage"; } }
+    bool OnGroundOnly { get { return mode == "fetch" || mode == "hunt" || mode == "togift" || mode == "tobed" || mode == "run" || mode == "carry" || mode == "rummage" || mode == "tag"; } }
 
     void LedgeWeights(Action<String, double> a, double m)
     {
         var T = P.T; double lazy = T.Lazy;
-        a("walk", 26); a("perch", 18 + lazy * 0.3); a("rest", 6); a("bark", 3 + T.Social * 0.06); a("sniff", 4 + T.Curious * 0.12);
+        a("walk", 26); a("perch", 18 + lazy * 0.3); a("rest", 6); a("sniff", 4 + T.Curious * 0.12);
         a("window", Others().Count > 0 ? 14 * m : 0); a("down", 5 + Math.Min(25, ledgeT / 12)); a("toy", P.Energy > 20 ? 5 * m : 0);
         a("napledge", P.Energy < 85 ? lazy * (DayTime.Night ? 0.6 : P.Energy < 45 ? 0.25 : 0.05) : 0);
     }
@@ -125,6 +125,7 @@ partial class PetForm
         switch (what)
         {
             case "window": Climb(); return true;
+            case "tag": case "flakes": if (ledge == null) return false; HopDown(); Mode("idle", 2); return true;
             case "down": HopDown(); Mode("idle", Pause()); return true;
             case "perch": Mode("perch", 14 + rnd.NextDouble() * 25); return true;
             case "napledge": sleepToy = ""; planNap = 8 * 60 * (1 + rnd.NextDouble()); Doze(); return true; // drzemka na okienku

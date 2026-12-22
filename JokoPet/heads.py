@@ -27,6 +27,7 @@ def find(fr, bank):
     return best
 # poprawki ręczne tam, gdzie dopasowanie się pomyliło
 FIX = {'rummage': {2: (-99, 0, 0), 3: (-99, 0, 0), 4: (-99, 0, 0)}, 'gift': {4: (55, 38, 0)}, 'play_deer': {0: (52, 43, 0), 2: (48, 40, -10), 3: (49, 39, -10)}, 'bark': {2: (55, 18, -10)}, 'bath': {2: (45, 19, -20), 3: (45, 19, -20)}, 'belly': {3: (22, 42, -60), 4: (22, 39, -50), 5: (53, 47, -10)}, 'carry_long': {2: (55, 31, -10)},
+ 'spin': {0: (63, 28, 0), 1: (58, 27, 0), 2: (50, 26, 0), 3: (38, 28, 0), 4: (50, 26, 0), 5: (67, 28, 0)}, 'dead': {0: (60, 24, -10), 1: (44, 27, -20), 2: (51, 38, -20), 3: (67, 50, 10), 4: (67, 50, 10), 5: (67, 30, 0)},
  'dig': {2: (63, 44, 0), 3: (63, 43, 0), 4: (62, 42, 0)}, 'dirty': {0: (60, 29, -10), 1: (60, 28, -10), 2: (60, 29, -10), 3: (58, 33, -20), 4: (53, 37, -20), 5: (61, 28, -10)},
  'eat': {0: (61, 22, 0), 1: (65, 34, 0), 2: (61, 46, 0), 3: (61, 37, 0), 4: (59, 29, 0), 5: (62, 25, 0)}, 'greet': {3: (49, 15, -10)}, 'happy': {1: (58, 27, -10), 2: (58, 17, -10), 3: (58, 13, -10)},
  'play': {5: (50, 40, 0)}, 'play_hedgehog': {4: (61, 36, 10)}, 'play_long': {2: (47, 28, -10), 4: (50, 30, -10)}, 'run': {0: (67, 34, 0), 1: (67, 36, 0), 2: (67, 38, 0), 3: (65, 39, 0), 4: (66, 38, 0), 5: (66, 35, 0)},
@@ -35,7 +36,7 @@ FIX = {'rummage': {2: (-99, 0, 0), 3: (-99, 0, 0), 4: (-99, 0, 0)}, 'gift': {4: 
 if __name__ == '__main__':   # python heads.py [animacje…]: szuka tylko w podanych, resztę bierze z pliku
     import sys
     old = dict(l.strip().split('=') for l in open('frames/heads.txt')) if os.path.exists('frames/heads.txt') else {}
-    names = sorted(os.path.basename(f)[:-4] for f in glob.glob('frames/*.png')); names = [n for n in names if not n.startswith(('lcd_', 'toy_', 'hat'))]
+    names = sorted(os.path.basename(f)[:-4] for f in glob.glob('frames/*.png')); names = [n for n in names if not n.startswith(('lcd_', 'toy_', 'hat', 'cat_', 'wear_'))]
     out = []
     for n in names:
         r = [tuple(map(int, q.split(','))) for q in old[n].split(';')] if n in old and n not in sys.argv else [tuple(map(int, find(f, sadbank if n == 'sad' else bank)[1:])) for f in load(n)]

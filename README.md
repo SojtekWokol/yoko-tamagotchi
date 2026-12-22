@@ -12,6 +12,12 @@ Pobierz `JokoPet.exe` z zakładki **Releases** i uruchom. Nie wymaga instalacji 
 - Święta (6 grudnia – 6 stycznia, można przełączyć w menu): czapka Mikołaja, choinka i prezent, który od Wigilii Yoko rozpakowuje po kliknięciu. W środku jest pluszowy reniferek.
 - Tryb spotkania: jeden przycisk chowa wszystko i zatrzymuje potrzeby, drugie naciśnięcie przywraca.
 - Spacery po okienkach: Yoko wskakuje na górne krawędzie otwartych okien, chodzi po nich, leży i drzemie, a gdy okno zniknie, spada na ziemię. Sprawdza tylko położenie i rodzaj okien, nie czyta tytułów ani treści. Można to wyłączyć w menu przy zegarze.
+- Sztuczki: siad, łapka, obrót i „zdechł pies”. Naciśnij sztuczkę i daj smaczka, po trzech lekcjach Yoko ją umie.
+- Szafa: trzy kokardki i wianek, odblokowywane na poziomach 2–5.
+- Skupienie: przez 25 minut Yoko odpoczywa, a potem przynosi klapek na znak przerwy.
+- Śnieg: osiada na oknach i na dole ekranu, nie blokuje klikania.
+- Kotek Rudzik: bawi się z Yoko w berka, podkrada klapek i śpi obok niej. Można go wyłączyć.
+- Dźwięki: chrupanie, chrapanie, tupot i miauczenie, z wyciszeniem. Yoko szczeka tylko mocno wystraszona.
 - Skrzynka na zabawki: zabawki można do niej wrzucać i wyciągać myszką, a Yoko sama w niej szpera. „Sprzątnij do skrzynki” chowa wszystkie naraz.
 - Szare włochate legowisko: chodzi tam spać i znosi zabawki. Można je przestawić, a kliknięcie wysyła Yoko spać.
 - Zabawki i legowisko można schować z menu ikonki przy zegarze.

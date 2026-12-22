@@ -67,7 +67,7 @@ partial class PetForm
         foreach (var w in toys) { bool v = on && !w.Held && !w.Boxed && Owned(w.Id); if (w.Visible != v) w.Visible = v; }
         if (bed.Visible != on) bed.Visible = on; bool xb = on && mode != "rummage"; if (box.Visible != xb) box.Visible = xb; W.Raise(bed); W.Raise(present); W.Raise(box);
         foreach (var w in treats) { bool v = !Away; if (w.Visible != v) w.Visible = v; }
-        foreach (var w in toys) W.Raise(w); foreach (var w in treats) W.Raise(w); W.Raise(this); // legowisko pod spodem, Yoko na samej górze
+        foreach (var w in toys) W.Raise(w); foreach (var w in treats) W.Raise(w); if (cat != null) W.Raise(cat); W.Raise(this); // legowisko pod spodem, Yoko na samej górze
     }
     List<ToyWindow> AllThings() { var l = new List<ToyWindow>(toys) { bed, tree, present, box }; l.AddRange(treats); return l; }
     bool HasBed { get { return !P.ToysAway && !bed.Dragged; } }
@@ -108,7 +108,7 @@ partial class PetForm
         double side = at.X < x ? -1 : 1, d = Clamp(at.X - side * (want.Boxed ? BoxReach : 27) * S) - x, sp = (FetchRuns ? 230 : 30) * S * dt;
         left = side < 0;
         if (Math.Abs(d) > sp) { left = d < 0; x += Math.Sign(d) * sp; }
-        else { x += d; left = at.X < x; if (at.OnFloor && Math.Abs(at.Vx) < 60 * dpi) { if (want.Boxed) { Mode("rummage", 3.4); ShowToys(); } else Got(); return; } }
+        else { x += d; left = at.X < x; if (at.OnFloor && Math.Abs(at.Vx) < 60 * dpi && !(cat != null && cat.Loot == at && cat.Mode == "flee")) { if (want.Boxed) { Mode("rummage", 3.4); ShowToys(); } else { if (cat != null && cat.Loot == want) { cat.Loot = null; cat.Go("sit", 7); Noise("meow1", 3); Say("Oddawaj, Rudzik!", 2); } Got(); } return; } }
         if (modeT > 25) { if (plan == "sleep") { sleepToy = ""; Doze(); } else { Say("Oddaj…", 2); Mode("idle", Pause()); } }
     }
     void Got()
@@ -117,6 +117,7 @@ partial class PetForm
         {
             case "play": Reward(P.Fun); solo = false; Mode("play", 7); Hold(toy); break;
             case "sleep": Hold(toy); if (HasBed) Mode("carry", 1e9); else Doze(); break;
+            case "break": Hold(toy); bringBack = solo = false; target = Clamp(Cursor.Position.X); Mode("carry", 1e9); break;
             default:
                 Hold(toy); bringBack = plan == "return"; solo = plan == "wander";
                 target = Clamp(solo && HasBed && rnd.NextDouble() < 0.45 ? bed.X + (rnd.NextDouble() - 0.5) * 60 * S : solo ? x + (rnd.Next(2) * 2 - 1) * (3 + rnd.NextDouble() * 5) * Cell : Cursor.Position.X); Mode("carry", 1e9); break;
@@ -139,7 +140,7 @@ partial class PetForm
     // ktoś rzucił zabawkę: aport!
     void Chase(ToyWindow w)
     {
-        bool free = mode == "idle" || mode == "perch" || mode == "climb" || mode == "walk" || mode == "run" || mode == "sniff" || mode == "bark" || mode == "stretch" || mode == "happy" || mode == "pet" || mode == "fetch" && plan != "sleep";
+        bool free = mode == "idle" || mode == "puzzled" || mode == "perch" || mode == "climb" || mode == "walk" || mode == "run" || mode == "sniff" || mode == "bark" || mode == "stretch" || mode == "happy" || mode == "pet" || mode == "fetch" && plan != "sleep";
         if (!free || P.Sleeping || P.Energy < 12 || w.Id != "slipper" && Refuses(P.Fun)) return;
         zoom = 0; called = napAfter = greetAfter = false; Say(w.Id == "slipper" ? "Mój klapek!" : "Aport!", 1.8); Fetch(w.Id, "return");
     }

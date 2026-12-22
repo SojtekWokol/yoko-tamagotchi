@@ -48,3 +48,15 @@ for pre in ('', 'x'):
     d.rectangle((8, 90, 107, 115), fill=(78, 42, 54)); d.rectangle((10, 92, 105, 104), fill=(120, 190, 240)); d.rectangle((10, 107, 105, 115), fill=(255, 250, 240))
     for i, c in enumerate(((222, 78, 84), (255, 209, 84), (126, 210, 112))): d.rectangle((14 + i * 9, 95, 19 + i * 9, 100), fill=c)
     o.save(f'{OUT}{pre}pet_window_0.png')
+
+# Szafa: Yoko w każdym dodatku; reszta: symbole
+for n in ('bow', 'bowblue', 'flowers', 'bowgold'):
+    v = dict(l.strip().split('=') for l in open(R2 + 'heads.txt'))['idle'].split(';')[0]; x, y, g = map(int, v.split(',')); ic = Image.new('RGBA', (116, 116), (0, 0, 0, 255))
+    ic.alpha_composite(Image.open(R2 + 'idle.png').convert('RGBA').crop((0, 0, 96, 84)), (10, 20)); ic.alpha_composite(Image.open(R2 + f'wear_{n}.png').crop((360, 0, 420, 60)), (10 + x - 30, 20 + y - 39)); ic.convert('RGB').save(f'{OUT}wear_{n}.png', optimize=True)
+SYM = {'focus': ['..######..', '.#wwwwww#.', '#wwww#www#', '#wwww#www#', '#wwww#www#', '#wwww###w#', '#wwwwwwww#', '#wwwwwwww#', '.#wwwwww#.', '..######..'],
+ 'snow': ['....w....', '.w..w..w.', '..w.w.w..', '...www...', 'wwwwbwwww', '...www...', '..w.w.w..', '.w..w..w.', '....w....'],
+ 'sound': ['....##...', '...#w#.b.', '.###w#..b', '#wwww#b.b', '#wwww#b.b', '#wwww#b.b', '.###w#..b', '...#w#.b.', '....##...'],
+ 'mute': ['....##...', '...#w#...', '.###w#r.r', '#wwww#rrr', '#wwww#.r.', '#wwww#rrr', '.###w#r.r', '...#w#...', '....##...']}
+for n, a in SYM.items():
+    w, h = max(map(len, a)), len(a); s = Image.new('RGBA', (w, h)); [s.putpixel((x, y), C[c] + (255,)) for y, row in enumerate(a) for x, c in enumerate(row) if c != '.']
+    im = Image.new('RGBA', (116, 116), (0, 0, 0, 255)); s = s.resize((w * 7, h * 7), 0); im.alpha_composite(s, (58 - s.width // 2, 50 - s.height // 2)); im.convert('RGB').save(OUT + f'stat_{n}.png')

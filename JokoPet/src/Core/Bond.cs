@@ -18,7 +18,7 @@ class Bond
     public readonly List<String> Events = new List<String>(); // "czas|co", najwyżej 20 ostatnich
     public Func<DateTime> Now = () => DateTime.Now; // podmieniane w testach
     readonly Random rnd = new Random();
-    int step = 1, today; double gained; String day = ""; DateTime petAt = DateTime.MinValue, treatAt = DateTime.MinValue, favAt = DateTime.MinValue;
+    int step = 1, today; double gained; String day = ""; DateTime petAt = DateTime.MinValue, treatAt = DateTime.MinValue, trickAt = DateTime.MinValue, favAt = DateTime.MinValue;
 
     public int Step { get { int s = 0; for (int i = 0; i < Steps.Length; i++) if (Trust >= Steps[i]) s = i; return s; } }
     public String Name { get { return Names[Step]; } }
@@ -26,7 +26,7 @@ class Bond
 
     static double Points(String kind)
     {
-        switch (kind) { case "play": return 3; case "feed": case "accept": return 2; case "pet": case "treat": case "bath": case "wake": case "run": case "dig": return 1; }
+        switch (kind) { case "play": return 3; case "feed": case "accept": return 2; case "pet": case "treat": case "bath": case "wake": case "run": case "dig": case "trick": return 1; }
         return 0;
     }
 
@@ -38,6 +38,7 @@ class Bond
         LastTouch = n;
         if (kind == "pet") { if ((n - petAt).TotalMinutes < 2 && n >= petAt) return 0; petAt = n; }
         if (kind == "treat") { if ((n - treatAt).TotalMinutes < 30 && n >= treatAt) return 0; treatAt = n; } // przekupić się nie da
+        if (kind == "trick") { if ((n - trickAt).TotalMinutes < 10 && n >= trickAt) return 0; trickAt = n; }
         Remember(kind);
         Add(Points(kind));
         if (++today == 3) Add(2); // dzień z trzema miłymi chwilami

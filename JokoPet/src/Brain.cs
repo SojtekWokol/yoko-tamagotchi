@@ -34,7 +34,9 @@ partial class PetForm
         if (P.B.PlaysYesterday >= 2 || P.B.LongNoPlay) fb *= 1.5;
         if (P.B.Step >= 4) fb *= 1.5;
         a("dig", (2 + T.Curious * 0.12) * m * fd);
-        a("bark", 2 + T.Social * 0.08);
+        a("tag", cat != null && P.Energy > 30 ? 5 * active * m : 0); // berek z kotkiem
+        a("flakes", Snowing ? 12 * m : 0);
+        a("spin", Skill("spin") == Lessons ? 3 : 0); a("dead", Skill("dead") == Lessons ? 1.5 : 0);
         a("zoom", P.Energy > 45 ? 14 * active * m * fr : 0);
         a("carry", P.Fun < 75 && P.Energy > 20 ? T.Social * 0.2 * m * fb : 0);
         a("toy", P.Energy > 20 ? (10 + 14 * active + (100 - P.Fun) * 0.15) * m : 0); // sama bierze zabawkę i się nią zajmuje
@@ -54,6 +56,7 @@ partial class PetForm
     void Start(String what)
     {
         var wa = Screen.PrimaryScreen.WorkingArea; zoom = 0; called = cheered = napAfter = greetAfter = false;
+        if (Focusing && ledge == null) { GoSleep(0); return; }
         if (StartLedge(what)) return;
         switch (what)
         {
@@ -61,7 +64,10 @@ partial class PetForm
                 Mode("idle", 15 + rnd.NextDouble() * 20); break;
             case "sniff": target = Clamp(x + (rnd.Next(2) * 2 - 1) * (2 + rnd.NextDouble() * 3) * Cell); Mode("sniff", 1e9); break;
             case "dig": found = rnd.NextDouble() < 0.35; Mode("dig", 5); break;
-            case "bark": Bark(rnd.Next(3) == 0 ? "Hau! Hau!" : "Hau!"); break;
+            case "bark": Fright(); break;
+            case "tag": PlayTag(); if (mode != "tag") Mode("idle", Pause()); break;
+            case "flakes": caught = 0; Say("Płatki!", 2); Mode("flakes", 1.32 * 4); break;
+            case "spin": case "dead": DoTrick(what); break;
             case "zoom": zoom = 2 + rnd.Next(3); target = ZoomTarget(); Say("Wrrruuum!", 2); Mode("run", 1e9); break;
             case "carry": Fetch(PickToy(), "ask"); break;
             case "toy": Fetch(PickToy(), "wander"); break;
@@ -97,7 +103,7 @@ partial class PetForm
     {
         int w = Bond.Welcome(hours); if (w == 0) return;
         P.Sleeping = false; Mode("greet", w == 2 ? 3.6 : 1.8); Burst("heart", w == 2 ? 10 : 4);
-        Say(w == 1 ? "Hau! Hej!" : P.B.Step >= 4 ? "To Ty! To Ty! Hau hau!" : "Jesteś! Hau hau!", 3.5); fetchAfter = w == 2;
+        Say(w == 1 ? "O, hej!" : P.B.Step >= 4 ? "To Ty! To Ty!" : "Jesteś! Nareszcie!", 3.5); fetchAfter = w == 2;
     }
     bool fetchAfter;
 
@@ -120,13 +126,13 @@ partial class PetForm
         refuseCool = t + 120; Say(rnd.Next(2) == 0 ? "Nie chce mi się…" : "Hmpf. Za chwilę.", 2.5); return true;
     }
 
-    // kursor kręci się tuż obok: Yoko patrzy na niego i szczeka
+    // kursor kręci się tuż obok: Yoko patrzy na niego i zaprasza do zabawy
     bool WatchCursor(double dt)
     {
         var c = Cursor.Position; double dx = c.X - x, dy = c.Y - (Screen.PrimaryScreen.WorkingArea.Bottom + y - Cell / 2);
         if (t < barkCool || Math.Abs(dx) < Cell * 0.45 || Math.Abs(dx) > Cell * 1.6 || Math.Abs(dy) > Cell * 0.9) { watchT = 0; return false; }
         if ((watchT += dt) < 1.2) return false;
-        watchT = 0; barkCool = t + 150 - P.T.Social; left = dx < 0; Bark("Hau!"); return true;
+        watchT = 0; barkCool = t + 150 - P.T.Social; left = dx < 0; Say(rnd.Next(2) == 0 ? "Hm?" : "Bawimy się?", 2); Mode("stretch", 2.3); return true;
     }
 
     void BehaveNew(double dt)
