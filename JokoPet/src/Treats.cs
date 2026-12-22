@@ -35,7 +35,7 @@ partial class PetForm
     void SeekTreat()
     {
         if (treats.Count == 0 || P.Hunger >= Full || P.Sleeping) return;
-        bool free = mode == "idle" || mode == "walk" || mode == "run" || mode == "sniff" || mode == "bark" || mode == "stretch" || mode == "happy" || mode == "pet" || mode == "greet"
+        bool free = mode == "idle" || mode == "perch" || mode == "climb" || mode == "walk" || mode == "run" || mode == "sniff" || mode == "bark" || mode == "stretch" || mode == "happy" || mode == "pet" || mode == "greet"
             || mode == "carry" && plan != "sleep" || mode == "ask" || mode == "play" && solo || mode == "fetch" && plan != "sleep" && plan != "play";
         if (!free) return;
         ToyWindow best = null; foreach (var w in treats) if (best == null || Math.Abs(w.X - x) < Math.Abs(best.X - x)) best = w;

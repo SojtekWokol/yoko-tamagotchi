@@ -41,3 +41,10 @@ for l in open(R2 + 'heads.txt'):
         x, y, g = map(int, q.split(',')); k = (max(-60, min(20, g)) + 60) // 10; big = Image.new('RGBA', (176, 176)); big.alpha_composite(a.crop((i * 96, 0, i * 96 + 96, 84)), (40, 48))
         if x > 0: big.alpha_composite(hat.crop((k * 60, 0, k * 60 + 60, 60)), (40 + x - 30, 48 + y - 39)); ic = Image.new('RGBA', (116, 116), (0, 0, 0, 255)); ic.alpha_composite(big.crop((30, 40, 146, 156)))
         ic.convert('RGB').save(f'{OUT}xpet_{n}_{i}.png', optimize=True)
+
+# Na okienko: Yoko siedzi na pasku okna
+for pre in ('', 'x'):
+    ic = Image.open(f'{OUT}{pre}pet_sit_4.png').convert('RGB'); o = Image.new('RGB', (116, 116)); o.paste(ic.crop((0, 0, 116, 92)), (0, 0)); d = ImageDraw.Draw(o)
+    d.rectangle((8, 90, 107, 115), fill=(78, 42, 54)); d.rectangle((10, 92, 105, 104), fill=(120, 190, 240)); d.rectangle((10, 107, 105, 115), fill=(255, 250, 240))
+    for i, c in enumerate(((222, 78, 84), (255, 209, 84), (126, 210, 112))): d.rectangle((14 + i * 9, 95, 19 + i * 9, 100), fill=c)
+    o.save(f'{OUT}{pre}pet_window_0.png')

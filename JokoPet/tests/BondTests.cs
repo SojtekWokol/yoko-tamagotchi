@@ -31,6 +31,10 @@ static class BondTests
         p2 = new Pet(f) { Sleeping = true, Energy = 40 }; p2.Advance(0.2); Ok(Math.Abs(p2.Energy - 70) < 0.01, "12 minut drzemki = +30 energii"); File.Delete(f);
         p1 = new Pet(f) { ToysAway = true, ToyPos = "slipper:0.31,bed:0.9" }; p1.Save(); p2 = new Pet(f); Ok(p2.ToysAway && p2.ToyPos == "slipper:0.31,bed:0.9", "miejsca zabawek i legowiska zapamietane"); File.Delete(f);
         p1 = new Pet(f) { Boxed = "slipper,long" }; p1.Save(); Ok(new Pet(f).Boxed == "slipper,long", "zawartosc skrzynki zapamietana"); File.Delete(f);
+        Func<int, int, int, int, Ledges.RECT> rc = (l, tp, r, bt) => new Ledges.RECT { L = l, T = tp, R = r, B = bt }; Func<List<Ledges.RECT>, String> fr = q => String.Join(" ", Ledges.Free(100, 0, 1000, q).Select(z => z.X + "-" + z.Y));
+        Ok(fr(new List<Ledges.RECT>()) == "0-1000" && fr(new List<Ledges.RECT> { rc(300, 50, 500, 400) }) == "0-300 500-1000", "krawedz okna minus okno nad nia");
+        Ok(fr(new List<Ledges.RECT> { rc(-50, 0, 200, 900), rc(800, 100, 1200, 300), rc(400, 120, 600, 300) }) == "200-800" && fr(new List<Ledges.RECT> { rc(-5, 0, 1005, 900) }) == "", "zaslonieta krawedz znika, nizsze okno nie przeszkadza");
+        p1 = new Pet(f) { NoWindows = true }; p1.Save(); Ok(new Pet(f).NoWindows, "wylaczone spacery zapamietane"); File.Delete(f);
         p1 = new Pet(f) { Deer = true, XmasMode = 2 }; p1.Save(); p2 = new Pet(f); Ok(p2.Deer && p2.XmasMode == 2, "reniferek i ustawienie swiat zapamietane"); File.Delete(f);
         Func<int, int, String> se = (m, d) => { Season.Force = new DateTime(2026, m, d); return (Season.Xmas ? "S" : "-") + (Season.GiftTime ? "P" : "-"); };
         Ok(se(12, 5) == "--" && se(12, 6) == "S-" && se(12, 23) == "S-" && se(12, 24) == "SP" && se(1, 6) == "SP" && se(1, 7) == "--" && se(7, 1) == "--", "kalendarz swiat i prezentu");

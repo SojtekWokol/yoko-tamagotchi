@@ -25,6 +25,8 @@ partial class PetForm
     {
         var T = P.T; double active = (100 - T.Lazy) / 100, m = DayTime.Night ? 0.35 : DayTime.Evening ? 0.75 : DayTime.Morning ? 1.4 : 1;
         var w = new List<KeyValuePair<String, double>>(); Action<String, double> a = (k, v) => { if (v > 0) w.Add(new KeyValuePair<String, double>(k, v)); };
+        if (ledge != null) { LedgeWeights(a, m); return w; }
+        a("window", P.Energy > 25 && Others().Count > 0 ? (6 + 12 * active + T.Curious * 0.06) * m : 0); // spacer po okienkach
         a("walk", 18 + 20 * active);
         a("rest", 8 + T.Lazy * 0.25);
         a("sniff", (6 + T.Curious * 0.3) * m);
@@ -52,6 +54,7 @@ partial class PetForm
     void Start(String what)
     {
         var wa = Screen.PrimaryScreen.WorkingArea; zoom = 0; called = cheered = napAfter = greetAfter = false;
+        if (StartLedge(what)) return;
         switch (what)
         {
             case "rest": if (HasBed && Math.Abs(bed.X - x) > Cell / 2 && rnd.Next(5) < 2) { target = Clamp(bed.X); Mode("walk", 1e9); break; } // poleżeć na swoim

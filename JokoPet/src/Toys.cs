@@ -139,7 +139,7 @@ partial class PetForm
     // ktoś rzucił zabawkę: aport!
     void Chase(ToyWindow w)
     {
-        bool free = mode == "idle" || mode == "walk" || mode == "run" || mode == "sniff" || mode == "bark" || mode == "stretch" || mode == "happy" || mode == "pet" || mode == "fetch" && plan != "sleep";
+        bool free = mode == "idle" || mode == "perch" || mode == "climb" || mode == "walk" || mode == "run" || mode == "sniff" || mode == "bark" || mode == "stretch" || mode == "happy" || mode == "pet" || mode == "fetch" && plan != "sleep";
         if (!free || P.Sleeping || P.Energy < 12 || w.Id != "slipper" && Refuses(P.Fun)) return;
         zoom = 0; called = napAfter = greetAfter = false; Say(w.Id == "slipper" ? "Mój klapek!" : "Aport!", 1.8); Fetch(w.Id, "return");
     }
