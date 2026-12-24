@@ -22,6 +22,7 @@ class Pet
     public double Hunger = 75, Fun = 75, Energy = 85, Clean = 90, Xp = 0;
     public bool Sleeping, Lcd, ToysAway, Deer, NoWindows, Mute, Snow, NoFriend; // Deer = reniferek z prezentu już rozpakowany
     public int XmasMode;                       // 0 = według kalendarza, 1 = zawsze, 2 = nigdy
+    public int SeekBest, YearSeen;   // rekord w chowanego (sekundy) i rok, w którym były fajerwerki
     public String Wear = "";   // dodatek: bow, bowblue, flowers, bowgold albo nic
     public readonly Dictionary<String, int> Tricks = new Dictionary<String, int> { { "sit", 3 } }; // sztuczka -> zaliczone lekcje
     public String Boxed = "";  // co leży w skrzynce, po przecinku
@@ -63,7 +64,7 @@ class Pet
             Func<String, double, double> n = (k, def) => { double v; return d.ContainsKey(k) && double.TryParse(d[k], NumberStyles.Float, Inv, out v) ? v : def; };
             Hunger = C(n("hunger", Hunger)); Fun = C(n("fun", Fun)); Energy = C(n("energy", Energy)); Clean = C(n("clean", Clean)); Xp = Math.Max(0, n("xp", 0));
             Sleeping = n("sleeping", 0) > 0; Lcd = n("lcd", 0) > 0; T.Load(n); B.Load(d);
-            ToysAway = n("toysaway", 0) > 0; Deer = n("deer", 0) > 0; NoWindows = n("nowindows", 0) > 0; Mute = n("mute", 0) > 0; Snow = n("snow", 0) > 0; NoFriend = n("nofriend", 0) > 0; if (d.ContainsKey("wear")) Wear = d["wear"];
+            ToysAway = n("toysaway", 0) > 0; Deer = n("deer", 0) > 0; NoWindows = n("nowindows", 0) > 0; Mute = n("mute", 0) > 0; Snow = n("snow", 0) > 0; NoFriend = n("nofriend", 0) > 0; SeekBest = (int)Math.Max(0, n("seekbest", 0)); YearSeen = (int)n("yearseen", 0); if (d.ContainsKey("wear")) Wear = d["wear"];
             foreach (var k in new[] { "paw", "spin", "dead" }) Tricks[k] = (int)Math.Max(0, Math.Min(3, n("trick_" + k, 0))); XmasMode = (int)Math.Max(0, Math.Min(2, n("xmas", 0))); if (d.ContainsKey("boxed")) Boxed = d["boxed"]; if (d.ContainsKey("toypos")) ToyPos = d["toypos"];
             long now = DateTime.UtcNow.Ticks;
             Born = new DateTime(Math.Min(now, (long)n("born", now)), DateTimeKind.Utc);
@@ -85,7 +86,7 @@ class Pet
             Saved = DateTime.UtcNow;
             Directory.CreateDirectory(Path.GetDirectoryName(file));
             var s = String.Format(Inv, "hunger={0:0.###}\r\nfun={1:0.###}\r\nenergy={2:0.###}\r\nclean={3:0.###}\r\nxp={4:0.###}\r\nsleeping={5}\r\nborn={6}\r\nsaved={7}\r\nlcd={8}\r\n",
-                Hunger, Fun, Energy, Clean, Xp, Sleeping ? 1 : 0, Born.Ticks, Saved.Ticks, Lcd ? 1 : 0) + "toysaway=" + (ToysAway ? 1 : 0) + "\r\ndeer=" + (Deer ? 1 : 0) + "\r\nnowindows=" + (NoWindows ? 1 : 0) + "\r\nmute=" + (Mute ? 1 : 0) + "\r\nsnow=" + (Snow ? 1 : 0) + "\r\nnofriend=" + (NoFriend ? 1 : 0) + "\r\nwear=" + Wear + TrickLines() + "\r\nxmas=" + XmasMode + "\r\nboxed=" + Boxed + "\r\ntoypos=" + ToyPos + "\r\n" + T.Save() + B.Save();
+                Hunger, Fun, Energy, Clean, Xp, Sleeping ? 1 : 0, Born.Ticks, Saved.Ticks, Lcd ? 1 : 0) + "toysaway=" + (ToysAway ? 1 : 0) + "\r\ndeer=" + (Deer ? 1 : 0) + "\r\nnowindows=" + (NoWindows ? 1 : 0) + "\r\nmute=" + (Mute ? 1 : 0) + "\r\nsnow=" + (Snow ? 1 : 0) + "\r\nnofriend=" + (NoFriend ? 1 : 0) + "\r\nseekbest=" + SeekBest + "\r\nyearseen=" + YearSeen + "\r\nwear=" + Wear + TrickLines() + "\r\nxmas=" + XmasMode + "\r\nboxed=" + Boxed + "\r\ntoypos=" + ToyPos + "\r\n" + T.Save() + B.Save();
             File.WriteAllText(file + ".tmp", s);
             if (File.Exists(file)) File.Replace(file + ".tmp", file, null); else File.Move(file + ".tmp", file);
         }

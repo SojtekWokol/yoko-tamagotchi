@@ -18,6 +18,8 @@ Pobierz `JokoPet.exe` z zakładki **Releases** i uruchom. Nie wymaga instalacji 
 - Śnieg: osiada na oknach i na dole ekranu, nie blokuje klikania.
 - Kotek Rudzik: bawi się z Yoko w berka, podkrada klapek i śpi obok niej. Można go wyłączyć.
 - Dźwięki: chrupanie, chrapanie, tupot i miauczenie, z wyciszeniem. Yoko szczeka tylko mocno wystraszona.
+- Chowany: Yoko chowa się za oknem, skrzynką, legowiskiem, prezentem albo dolną krawędzią ekranu i co chwilę wystaje jej ogon. Kliknij ją, żeby ją znaleźć. Program pamięta najlepszy czas.
+- Sylwester: o północy ciche fajerwerki z pikseli, a Yoko chowa się pod kocykiem i czeka na głaskanie. Pokaz można też włączyć ręcznie („Fajerwerki”).
 - Skrzynka na zabawki: zabawki można do niej wrzucać i wyciągać myszką, a Yoko sama w niej szpera. „Sprzątnij do skrzynki” chowa wszystkie naraz.
 - Szare włochate legowisko: chodzi tam spać i znosi zabawki. Można je przestawić, a kliknięcie wysyła Yoko spać.
 - Zabawki i legowisko można schować z menu ikonki przy zegarze.

@@ -101,7 +101,7 @@ partial class PetForm
     // powrót po przerwie: im dłuższa, tym większa radość, nigdy wyrzuty
     void Welcome(double hours)
     {
-        int w = Bond.Welcome(hours); if (w == 0) return;
+        int w = Bond.Welcome(hours); if (w == 0) return; EndSeek();
         P.Sleeping = false; Mode("greet", w == 2 ? 3.6 : 1.8); Burst("heart", w == 2 ? 10 : 4);
         Say(w == 1 ? "O, hej!" : P.B.Step >= 4 ? "To Ty! To Ty!" : "Jesteś! Nareszcie!", 3.5); fetchAfter = w == 2;
     }

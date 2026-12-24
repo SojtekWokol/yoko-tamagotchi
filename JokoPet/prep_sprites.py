@@ -7,7 +7,8 @@ SHEETS = [t for t in [('gpt/s2_a.png', ['idle','walk','sit','sleep']), ('gpt/s2_
     ('gpt/s2_f.png', ['play_slipper','play_hedgehog','play_long','sleep_slipper']), ('gpt/s2_g.png', ['carry_slipper','carry_hedgehog','carry_long','sleep_hedgehog']),
     ('gpt/s2_h.png', ['treat_sausage','treat_stick','treat_biscuit','treat_carrot']),
     ('gpt/s2_i.png', ['play_deer','carry_deer','gift','sleep_deer']), ('gpt/s2_j.png', ['rummage']),
-    ('gpt/s2_k.png', ['spin','dead']), ('gpt/s2_l.png', ['cat_idle','cat_walk','cat_run','cat_sit']), ('gpt/s2_m.png', ['cat_sleep','cat_carry','cat_pounce','cat_stretch'])] if os.path.exists(t[0])]
+    ('gpt/s2_k.png', ['spin','dead']), ('gpt/s2_l.png', ['cat_idle','cat_walk','cat_run','cat_sit']), ('gpt/s2_m.png', ['cat_sleep','cat_carry','cat_pounce','cat_stretch']),
+    ('gpt/s2_n.png', ['blanket','scared','tail','peek'])] if os.path.exists(t[0])]
 P = 3; W, H = 96, 84; GROUND = 82      # wielkość piksela w arkuszu i rozmiar klatki
 AIR = {'happy', 'run', 'cat_run', 'cat_pounce', 'cat_carry'}
 out = {}
@@ -35,7 +36,7 @@ def clean(c):
     L = res.sum(2); warm = r1 & (res[..., 0] > res[..., 2]) & (L > 215); res[warm] *= (215 / L[warm])[:, None]   # równie ciemny obrys na ogonie
     o = np.dstack([res, m * 255.]).astype(np.uint8); o[~m] = 0
     return o[4:-4, 4:-4]
-THIN = {'spin', 'dead'}; RECOLOR = {'rummage', 'gift'}   # nowsze arkusze mają grubszy i prawie czarny obrys
+THIN = {'spin', 'dead', 'blanket', 'scared', 'tail', 'peek'}; RECOLOR = {'rummage', 'gift'}   # nowsze arkusze mają grubszy i prawie czarny obrys
 def match(c, name):
     """Obrys taki sam jak u Yoko w starszych arkuszach: cieńszy o piksel i ciepły brąz."""
     thin = name in THIN or name.startswith('cat_')
@@ -152,7 +153,7 @@ sq = Image.new('RGBA', (q, q), (0, 0, 0, 0)); sq.alpha_composite(hp, ((q - hp.wi
 big.save('pet.ico', sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])
 c = Image.new('RGBA', (arr.shape[1], arr.shape[0]), (90, 130, 170, 255)); c.alpha_composite(Image.fromarray(arr))
 S = 'podglad_'
-prev = Image.new('RGBA', (W * 12, H * 26), (90, 130, 170, 255))
+prev = Image.new('RGBA', (W * 12, H * 30), (90, 130, 170, 255))
 for i in range(len(out)): prev.alpha_composite(Image.fromarray(arr[i * H:(i + 1) * H]), ((i % 2) * W * 6, (i // 2) * H))
-prev.alpha_composite(Image.fromarray(lcd[:H]), (0, H * 25)); prev.alpha_composite(Image.fromarray(lcd[7 * H:8 * H]), (W * 6, H * 25))
+prev.alpha_composite(Image.fromarray(lcd[:H]), (0, H * 29)); prev.alpha_composite(Image.fromarray(lcd[7 * H:8 * H]), (W * 6, H * 29))
 prev.resize((prev.width * 3 // 2, prev.height * 3 // 2), 0).save(S + 'f1.png')

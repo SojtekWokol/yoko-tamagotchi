@@ -53,7 +53,8 @@ for pre in ('', 'x'):
 for n in ('bow', 'bowblue', 'flowers', 'bowgold'):
     v = dict(l.strip().split('=') for l in open(R2 + 'heads.txt'))['idle'].split(';')[0]; x, y, g = map(int, v.split(',')); ic = Image.new('RGBA', (116, 116), (0, 0, 0, 255))
     ic.alpha_composite(Image.open(R2 + 'idle.png').convert('RGBA').crop((0, 0, 96, 84)), (10, 20)); ic.alpha_composite(Image.open(R2 + f'wear_{n}.png').crop((360, 0, 420, 60)), (10 + x - 30, 20 + y - 39)); ic.convert('RGB').save(f'{OUT}wear_{n}.png', optimize=True)
-SYM = {'focus': ['..######..', '.#wwwwww#.', '#wwww#www#', '#wwww#www#', '#wwww#www#', '#wwww###w#', '#wwwwwwww#', '#wwwwwwww#', '.#wwwwww#.', '..######..'],
+SYM = {'fire': ['.....p.....', '.y...p...y.', '..y..p..y..', '...y.w.y...', '....www....', 'pppwwwwwppp', '....www....', '...y.w.y...', '..y..p..y..', '.y...p...y.', '.....p.....'],
+ 'focus': ['..######..', '.#wwwwww#.', '#wwww#www#', '#wwww#www#', '#wwww#www#', '#wwww###w#', '#wwwwwwww#', '#wwwwwwww#', '.#wwwwww#.', '..######..'],
  'snow': ['....w....', '.w..w..w.', '..w.w.w..', '...www...', 'wwwwbwwww', '...www...', '..w.w.w..', '.w..w..w.', '....w....'],
  'sound': ['....##...', '...#w#.b.', '.###w#..b', '#wwww#b.b', '#wwww#b.b', '#wwww#b.b', '.###w#..b', '...#w#.b.', '....##...'],
  'mute': ['....##...', '...#w#...', '.###w#r.r', '#wwww#rrr', '#wwww#.r.', '#wwww#rrr', '.###w#r.r', '...#w#...', '....##...']}

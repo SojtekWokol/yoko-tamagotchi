@@ -138,8 +138,8 @@ partial class PetForm
                 if (YokoFree) { Fetch("slipper", "wander"); Say("Ej! Mój klapek!", 2.5); } return;
             case "flee": cat.Go("hold", 6); return;                 // czeka z klapkiem, aż Yoko go odbierze
             case "hold": GiveBack(); cat.Go("sit", 7); return;
-            case "tosleep": if (P.Sleeping || Focusing) { cat.Left = x < cat.X; cat.Go("sleep", 20); } else cat.Go("sit", 6); return;
-            case "sleep": if (P.Sleeping || Focusing) { cat.T = 1.7; return; } cat.Go("stretch", 2); return;
+            case "tosleep": if (P.Sleeping || Focusing || Booming) { cat.Left = x < cat.X; cat.Go("sleep", 20); } else cat.Go("sit", 6); return;
+            case "sleep": if (P.Sleeping || Focusing || Booming) { cat.T = 1.7; return; } cat.Go("stretch", 2); return;
         }
         if (P.Sleeping && mode == "sleep" && rnd.Next(2) == 0) { CatNap(); return; }
         double r = rnd.NextDouble();

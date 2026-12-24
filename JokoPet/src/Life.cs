@@ -10,7 +10,7 @@ partial class PetForm
     double soundT; int snores; bool scared;
     bool Quiet { get { return P.Mute || Away; } }
     void Noise(String name, int priority) { if (!Quiet) Sound.Play(name, priority); }
-    bool Gallops { get { return ledge == null && hop == null && (mode == "run" || mode == "hunt" || mode == "togift" || mode == "fetch" && FetchRuns || mode == "climb" && ClimbRuns); } }
+    bool Gallops { get { return ledge == null && hop == null && (mode == "run" || mode == "hunt" || mode == "togift" || mode == "toblanket" || mode == "fetch" && FetchRuns || mode == "climb" && ClimbRuns); } }
     void SoundTick(double dt)
     {
         if (mode != "sleep") snores = 0;

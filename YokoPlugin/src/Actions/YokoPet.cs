@@ -15,7 +15,7 @@ namespace Loupedeck.YokoPlugin
         public Double Hunger, Fun, Energy, Clean, Progress, Trust;
         public Int32 Level = 1;
         public String Sprite = "idle";
-        public Boolean Running, Sleeping, Meeting, Xmas, Mute, Snow, Friend;
+        public Boolean Running, Sleeping, Meeting, Xmas, Mute, Snow, Friend, Fire, Seeking;
         public Int32 Focus;            // ile minut skupienia zostało
         public String Wear = "";
         public Int32[] Tricks = { 3, 0, 0, 0 }; // siad, łapka, obrót, zdechł pies: zaliczone lekcje
@@ -41,7 +41,7 @@ namespace Loupedeck.YokoPlugin
                 var p = read.Result.Split(';');
                 if (p.Length < 7) return true;
                 Double N(Int32 i) => Double.TryParse(p[i], NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0;
-                State = new PetState { Hunger = N(0), Fun = N(1), Energy = N(2), Clean = N(3), Level = (Int32)N(4), Progress = N(5), Sprite = p[6], Running = true, Trust = p.Length > 8 ? N(8) : 0, Sleeping = p.Length > 9 && p[9].Trim() == "1", Meeting = p.Length > 10 && p[10].Trim() == "1", Xmas = p.Length > 11 && p[11].Trim() == "1", Mute = p.Length > 12 && p[12] == "1", Focus = p.Length > 13 ? (Int32)N(13) : 0, Snow = p.Length > 14 && p[14] == "1", Friend = p.Length > 15 && p[15] == "1", Wear = p.Length > 16 ? p[16].Trim() : "", Tricks = p.Length > 17 ? Array.ConvertAll(p[17].Split(','), q => Int32.TryParse(q, out var v) ? v : 0) : new[] { 3, 0, 0, 0 } };
+                State = new PetState { Hunger = N(0), Fun = N(1), Energy = N(2), Clean = N(3), Level = (Int32)N(4), Progress = N(5), Sprite = p[6], Running = true, Trust = p.Length > 8 ? N(8) : 0, Sleeping = p.Length > 9 && p[9].Trim() == "1", Meeting = p.Length > 10 && p[10].Trim() == "1", Xmas = p.Length > 11 && p[11].Trim() == "1", Mute = p.Length > 12 && p[12] == "1", Focus = p.Length > 13 ? (Int32)N(13) : 0, Snow = p.Length > 14 && p[14] == "1", Friend = p.Length > 15 && p[15] == "1", Wear = p.Length > 16 ? p[16].Trim() : "", Tricks = p.Length > 17 ? Array.ConvertAll(p[17].Split(','), q => Int32.TryParse(q, out var v) ? v : 0) : new[] { 3, 0, 0, 0 }, Fire = p.Length > 18 && p[18].Trim() == "1", Seeking = p.Length > 19 && p[19].Trim() == "1" };
                 return true;
             }
             catch (Exception)
@@ -93,7 +93,7 @@ namespace Loupedeck.YokoPlugin
             ("treat:sausage", "Serdelek", "treat_sausage", 2), ("treat:stick", "Kabanos", "treat_stick", 2), ("treat:biscuit", "Ciasteczko", "treat_biscuit", 2), ("treat:carrot", "Marchewka", "treat_carrot", 2),
             ("trick:sit", "Siad", "sit", 4), ("trick:paw", "Łapka", "paw", 3), ("trick:spin", "Obrót", "spin", 2), ("trick:dead", "Zdechł pies", "dead", 3),
             ("wear:bow", "Różowa kokardka", "!wear_bow", 0), ("wear:bowblue", "Niebieska kokardka", "!wear_bowblue", 0), ("wear:flowers", "Wianek", "!wear_flowers", 0), ("wear:bowgold", "Złota kokardka", "!wear_bowgold", 0),
-            ("focus", "Skupienie", "!stat_focus", 0), ("sound", "Dźwięki", "!stat_sound", 0), ("snow", "Śnieg", "!stat_snow", 0), ("friend", "Rudzik", "cat_idle", 0),
+            ("focus", "Skupienie", "!stat_focus", 0), ("sound", "Dźwięki", "!stat_sound", 0), ("snow", "Śnieg", "!stat_snow", 0), ("fire", "Fajerwerki", "!stat_fire", 0), ("seek", "Chowany", "peek", 4), ("friend", "Rudzik", "cat_idle", 0),
         };
 
         public static Double Stat(String id, PetState s) => id switch { "feed" => s.Hunger, "play" => s.Fun, "bath" => s.Clean, "sleep" or "nap" => s.Energy, "pet" => s.Trust, _ => id.StartsWith("play:") ? s.Fun : id.StartsWith("treat:") ? s.Hunger : -1 };
@@ -201,7 +201,7 @@ namespace Loupedeck.YokoPlugin
                 if (this._tick % 3 == 1) PetLink.Ask("state", 50);
                 var s = PetLink.State;
                 this._changed("pet");
-                var now = $"{(Int32)s.Hunger };{(Int32)s.Fun };{(Int32)s.Energy };{(Int32)s.Clean};{(Int32)s.Trust};{s.Sleeping};{s.Level};{s.Running};{s.Meeting};{s.Xmas};{s.Mute};{s.Focus};{s.Snow};{s.Friend};{s.Wear};{String.Join(",", s.Tricks)}";
+                var now = $"{(Int32)s.Hunger };{(Int32)s.Fun };{(Int32)s.Energy };{(Int32)s.Clean};{(Int32)s.Trust};{s.Sleeping};{s.Level};{s.Running};{s.Meeting};{s.Xmas};{s.Mute};{s.Focus};{s.Snow};{s.Friend};{s.Fire};{s.Seeking};{s.Wear};{String.Join(",", s.Tricks)}";
                 if (now != this._last)
                 {
                     this._last = now;
@@ -219,6 +219,8 @@ namespace Loupedeck.YokoPlugin
             if (id == "sleep" && PetLink.State.Sleeping) return "Obudź";
             if (id == "meet" && PetLink.State.Meeting) return "Wróć";
             if (id == "focus" && PetLink.State.Focus > 0) return "Zakończ";
+            if (id == "fire" && PetLink.State.Fire) return "Zakończ";
+            if (id == "seek" && PetLink.State.Seeking) return "Poddaję się";
             if (id == "sound" && PetLink.State.Mute) return "Wyciszone";
             if (id.StartsWith("trick:"))
             {
@@ -259,7 +261,7 @@ namespace Loupedeck.YokoPlugin
     public class YokoFolder : PluginDynamicFolder
     {
         private static readonly String[] Main = { "pet", "stat:hunger", "stat:fun", "stat:energy", "stat:clean", "stat:bond", "menu:actions", "meet" };
-        private static readonly String[] Actions = { "menu:back", "feed", "menu:treats", "menu:toys", "menu:tricks", "menu:wear", "sleep", "bath", "focus", "window", "call", "friend", "snow", "sound", "xmas", "skin", "hide", "gift", "pet" };
+        private static readonly String[] Actions = { "menu:back", "feed", "menu:treats", "menu:toys", "menu:tricks", "seek", "sleep", "bath", "focus", "menu:wear", "window", "call", "friend", "snow", "fire", "sound", "xmas", "skin", "hide", "gift", "pet" };
         private static readonly String[] Tricks = { "menu:actions", "trick:sit", "trick:paw", "trick:spin", "trick:dead", "menu:treats" };
         private static readonly String[] Wear = { "menu:actions", "wear:bow", "wear:bowblue", "wear:flowers", "wear:bowgold" };
         private static readonly String[] Toys = { "menu:actions", "play:slipper", "play:hedgehog", "play:long", "play:ball", "play:deer", "tidy", "toys" };

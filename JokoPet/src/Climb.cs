@@ -111,7 +111,7 @@ partial class PetForm
     }
 
     // te zajęcia są na ziemi, więc najpierw zeskakuje
-    bool OnGroundOnly { get { return mode == "fetch" || mode == "hunt" || mode == "togift" || mode == "tobed" || mode == "run" || mode == "carry" || mode == "rummage" || mode == "tag"; } }
+    bool OnGroundOnly { get { return mode == "fetch" || mode == "hunt" || mode == "togift" || mode == "tobed" || mode == "run" || mode == "carry" || mode == "rummage" || mode == "tag" || mode == "toblanket" || mode == "blanket"; } }
 
     void LedgeWeights(Action<String, double> a, double m)
     {

@@ -84,7 +84,7 @@ partial class PetForm
     // ---- tryb spotkania: znika wszystko, żaden przycisk nie wywoła Yoko, a potrzeby stoją w miejscu ----
     void ToggleMeeting()
     {
-        meeting = !meeting; if (meeting && card != null) card.Close();
+        meeting = !meeting; EndSeek(); if (meeting && card != null) card.Close();
         TrayText();
         if (meeting) { Sound.Stop(); say = null; parts.Clear(); }
         ApplyVisible();
