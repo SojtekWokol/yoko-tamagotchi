@@ -9,7 +9,7 @@ partial class PetForm
 
     void MakeBox(Dictionary<String, double> pos)
     {
-        var wa = System.Windows.Forms.Screen.PrimaryScreen.WorkingArea;
+        var wa = Home;
         box = new BoxWindow(src["toy_box"], src["lcd_toy_box"], dpi) { Lift = LiftAt };
         foreach (var id in P.Boxed.Split(',')) { var w = Win(id); if (w != null && Owned(id)) { w.Boxed = true; box.Inside.Add(w); } }
         box.Put(wa.Left + wa.Width * (pos.ContainsKey("box") ? pos["box"] : FreeSpot(30)), 0);
@@ -25,7 +25,7 @@ partial class PetForm
     // najdalej od legowiska, zabawek i reszty rzeczy; half = połowa szerokości w pikselach rysunku
     double FreeSpot(int half)
     {
-        var wa = System.Windows.Forms.Screen.PrimaryScreen.WorkingArea; double spot = 0.13, room = -1e9;
+        var wa = Home; double spot = 0.13, room = -1e9;
         for (double c = 0.08; c < 0.9; c += 0.02)
         {
             double at = wa.Left + wa.Width * c, near = Math.Abs(bed.X - at) - 56 * S;
@@ -108,7 +108,7 @@ class BoxWindow : ToyWindow
         g.ResetClip();
         g.DrawImage(im, new Rectangle(0, rim * s, im.Width * s, (im.Height - rim) * s), 0, rim, im.Width, im.Height - rim, GraphicsUnit.Pixel);
     }
-    public void TestPull() { var c = new Point((int)X - 15, System.Windows.Forms.Screen.PrimaryScreen.WorkingArea.Bottom - Img.Height * ScaleNow + 4); var w = GrabAt(c, 4); if (w == null) return; w.BeginPull(); w.Follow(new Point(c.X - 200, c.Y - 150)); w.Release(); }
+    public void TestPull() { var c = new Point((int)X - 15, Desk.Floor(X) - Img.Height * ScaleNow + 4); var w = GrabAt(c, 4); if (w == null) return; w.BeginPull(); w.Follow(new Point(c.X - 200, c.Y - 150)); w.Release(); }
     // chwyt za wystającą zabawkę wyciąga ją, chwyt za ściankę przesuwa skrzynkę
     protected override ToyWindow GrabAt(Point c, int localY)
     {

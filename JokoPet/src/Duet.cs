@@ -45,11 +45,14 @@ partial class PetForm
         if (happy) { Burst("heart", 4); P.Add(0, 12, -2, 0); Mode("happy", 1.32); } else Mode("idle", 4);
     }
     // idą do siebie; true = Rudzik stoi obok Yoko, zwrócony do niej
+    // scenka mieści się na jednym monitorze; na wąskim ekranie szerokie zabawy przenoszą się na główny
+    static Rectangle Here(double at) { return Desk.At(at); }
+    Rectangle Wide(double at) { var q = Desk.At(at); return q.Width >= 8.4 * Cell ? q : Home; }
     bool CatBeside(int gap, bool run)
     {
         if (dT == 0 || cat.Mode != "wait" && cat.Mode != (run ? "gorun" : "go"))
         {
-            side = cat.X < x ? -1 : 1; double lim = 36 * S; if (x + side * gap * S < Work.Left + lim || x + side * gap * S > Work.Right - lim) side = -side;
+            side = cat.X < x ? -1 : 1; double lim = 36 * S; if (x + side * gap * S < Here(x).Left + lim || x + side * gap * S > Here(x).Right - lim) side = -side;
             cat.Target = x + side * gap * S; cat.Go(run ? "gorun" : "go", 0);
         }
         left = cat.X < x; if (cat.Mode != "wait") return false; left = side < 0; cat.Left = side > 0; return true;
@@ -79,7 +82,7 @@ partial class PetForm
                 break;
             case "ball": DuetBall(dt); break;
             case "ambush":
-                if (dP == 0) { side = cat.X < x ? -1 : 1; if (x + side * 5 * Cell < Work.Left + 60 * S || x + side * 5 * Cell > Work.Right - 60 * S) side = -side; left = side > 0; cat.Target = x + side * 3.6 * Cell; cat.Go("gorun", 0); Go2(1); return; }
+                if (dP == 0) { side = cat.X < x ? -1 : 1; if (x + side * 5 * Cell < Here(x).Left + 60 * S || x + side * 5 * Cell > Here(x).Right - 60 * S) side = -side; left = side > 0; cat.Target = x + side * 3.6 * Cell; cat.Go("gorun", 0); Go2(1); return; }
                 if (dP == 1) { if (cat.Mode == "wait") { cat.Left = side > 0; cat.Go("crouch", 1.7); Go2(2); } }
                 else if (dP == 2) { if (cat.Mode == "wait") { cat.Target = x + side * 40 * S; cat.Go("gorun", 0); Go2(3); } }
                 else if (dP == 3) { if (cat.Mode == "wait") { cat.Go("pounce", 0.7); yA = "scared"; left = side < 0; Say("Aaa!", 1.2); Go2(4); } }
@@ -102,7 +105,7 @@ partial class PetForm
         double who = catTurn ? cat.X : x, other = catTurn ? x : cat.X;
         if (dP == 0) // miejsca: Yoko przy piłce, Rudzik kawałek dalej
         {
-            double mid = Math.Max(Work.Left + 4.2 * Cell, Math.Min(Work.Right - 4.2 * Cell, w.X)); side = cat.X < x ? -1 : 1;
+            double mid = Math.Max(Wide(w.X).Left + 4.2 * Cell, Math.Min(Wide(w.X).Right - 4.2 * Cell, w.X)); side = cat.X < x ? -1 : 1;
             if (cat.Mode != "gorun" && cat.Mode != "wait" || dT == 0) { cat.Target = mid + side * 3 * Cell; cat.Go("gorun", 0); }
             if (YokoTo(w.X - side * 27 * S, dt)) { yA = "idle"; left = side < 0; if (cat.Mode == "wait" && w.OnFloor) { cat.Left = side > 0; Go2(1); dT = 0.5; } } return;
         }
@@ -125,7 +128,7 @@ partial class PetForm
     {
         if (!HasBed || !HasCatBed) { EndDuet(false); return; }
         if (dP == 0) { yA = "idle"; left = cat.X < x; if (cat.Mode == "wait") { cat.Left = x < bed.X; cat.Go("sleep", 1e9); Go2(1); } return; }
-        if (dP == 1) { if (dT < 1.8) { yA = "sit"; left = bed.X < x; return; } side = x < bed.X ? -1 : 1; if (bed.X + side * 78 * S < Work.Left + 40 * S || bed.X + side * 78 * S > Work.Right - 40 * S) side = -side; if (YokoTo(bed.X + side * 78 * S, dt)) { left = side > 0; yA = "sit"; Say("Ej! To moje legowisko!", 2.5); Go2(2); } return; }
+        if (dP == 1) { if (dT < 1.8) { yA = "sit"; left = bed.X < x; return; } side = x < bed.X ? -1 : 1; if (bed.X + side * 78 * S < Here(bed.X).Left + 40 * S || bed.X + side * 78 * S > Here(bed.X).Right - 40 * S) side = -side; if (YokoTo(bed.X + side * 78 * S, dt)) { left = side > 0; yA = "sit"; Say("Ej! To moje legowisko!", 2.5); Go2(2); } return; }
         if (dP == 2)
         {
             yA = dT > 1.4 ? "paw" : "sit"; if (dT < 4.2) return;

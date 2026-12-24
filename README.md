@@ -20,10 +20,21 @@ Pobierz `JokoPet.exe` z zakładki **Releases** i uruchom. Nie wymaga instalacji 
 - Dźwięki: chrupanie, chrapanie, tupot i miauczenie, z wyciszeniem. Yoko szczeka tylko mocno wystraszona.
 - Chowany: Yoko chowa się za oknem, skrzynką, legowiskiem, prezentem albo dolną krawędzią ekranu i co chwilę wystaje jej ogon. Kliknij ją, żeby ją znaleźć. Program pamięta najlepszy czas.
 - Sylwester: o północy ciche fajerwerki z pikseli, a Yoko chowa się pod kocykiem i czeka na głaskanie. Pokaz można też włączyć ręcznie („Fajerwerki”).
+- Deszcz: Yoko i Rudzik chodzą wtedy z parasolkami. Można go włączyć ręcznie albo zdać się na pogodę z wybranego miasta.
+- Przypominajki: Yoko przypomina o przerwie, popatrzeniu w dal i wodzie.
+- Spacer na smyczy: Yoko idzie za kursorem i znajduje skarby, które trafiają na półkę.
+- Pory roku: motylek wiosną, basenik latem, liście jesienią i śnieg zimą. Porę można wybrać ręcznie.
+- Psoty: błotniste łapki i porywanie kursora, do wyłączenia w ustawieniach.
+- Dzień Yoko: rocznica zamieszkania w domu, datę podaje się w menu.
+- Kilka monitorów: Yoko, Rudzik i pogoda korzystają ze wszystkich ekranów. Można to wyłączyć w ustawieniach.
 - Skrzynka na zabawki: zabawki można do niej wrzucać i wyciągać myszką, a Yoko sama w niej szpera. „Sprzątnij do skrzynki” chowa wszystkie naraz.
 - Szare włochate legowisko: chodzi tam spać i znosi zabawki. Można je przestawić, a kliknięcie wysyła Yoko spać.
 - Zabawki i legowisko można schować z menu ikonki przy zegarze.
-- Ikonka przy zegarze: karmienie, zabawa, kąpiel, sen, styl LCD, „Uruchamiaj z Windows”.
+- Ikonka przy zegarze: te same grupy co na keypadzie (Opieka, Smaczki, Zabawki, Zabawy, Szafa, Świat, Ustawienia), a do tego „Uruchamiaj z Windows”.
+
+## Internet
+
+Yoko nie łączy się z siecią, dopóki nie wpiszesz miasta w „Pogoda z miasta…”. Wtedy nazwa miasta i przybliżone położenie trafiają do serwisu open-meteo.com, a pogoda odświeża się co pół godziny. Puste pole wyłącza pogodę.
 
 ## Z keypadem Logitech
 

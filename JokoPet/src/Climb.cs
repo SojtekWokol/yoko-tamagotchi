@@ -11,14 +11,15 @@ partial class PetForm
     class Hop { public double X0, Y0, X1, Y1, T, Len, Up; public Ledge To; }
     Hop hop;
 
-    static Rectangle Work { get { return Screen.PrimaryScreen.WorkingArea; } }
+    Rectangle Work { get { return Desk.World(x); } }     // cały świat na szerokość, podłoga pod Yoko
+    static Rectangle Home { get { return Desk.Main; } }    // główny monitor: tu stoją rzeczy na początku
     double Ground(double v) { var wa = Work; double m = Cell * 0.5; return Math.Max(wa.Left + m, Math.Min(wa.Right - m, v)); }
     static double Within(Ledge l, double v, double m) { double a = l.L + m, b = l.R - m; return a > b ? (l.L + l.R) / 2 : Math.Max(a, Math.Min(b, v)); }
     double Edge { get { return Cell * 0.32; } }
     double Lift0(Ledge l) { return OnTop(l.Top); }
     double OnTop(int top) { return top - Work.Bottom + 3 * S; } // łapki dotykają okna
 
-    List<Ledge> FindLedges() { var l = Ledges.Find(Work, Cell * 0.9, Cell * 0.8, Cell * 1.3); if (only.Count > 0) l.RemoveAll(q => !only.Contains(q.H)); return l; }
+    List<Ledge> FindLedges() { var l = Ledges.Find(Desk.Areas, Cell * 0.9, Cell * 0.8, Cell * 1.3); if (only.Count > 0) l.RemoveAll(q => !only.Contains(q.H)); return l; }
     List<Ledge> seen = new List<Ledge>(); double seenAt = -9;
     List<Ledge> Others() { if (t - seenAt > 1 || t < seenAt) { seenAt = t; seen = P.NoWindows ? new List<Ledge>() : FindLedges(); } return ledge == null ? seen : seen.FindAll(q => q.H != ledge.H && Reach(q)); }
     // z okienka na okienko: tylko tam, gdzie da się doskoczyć
@@ -41,13 +42,14 @@ partial class PetForm
         if (Math.Abs(d) > sp) { x += Math.Sign(d) * sp; if (modeT > 30) Mode("idle", 3); return; }
         x = target; goal = FindLedges().Find(q => q.H == goal.H && goalX >= q.L && goalX <= q.R); // okno mogło się przesunąć, zanim doszła
         if (goal == null) { Say("Uciekło!", 2); Mode("idle", 4); return; }
-        StartHop(goalX, Lift0(goal), goal); Mode("idle", 5 + rnd.NextDouble() * 6);
+        StartHop(goalX, 0, goal); Mode("idle", 5 + rnd.NextDouble() * 6);
     }
 
+    // w skoku wysokości są bezwzględne, bo po drodze może się zmienić monitor; y1 = nad ziemią, gdy nie skacze na okno
     void StartHop(double x1, double y1, Ledge to)
     {
-        double up = Math.Max(0, y - y1), down = Math.Max(0, y1 - y);
-        hop = new Hop { X0 = x, Y0 = y, X1 = x1, Y1 = y1, To = to, Up = (up > 0 ? 26 : 16) * S, Len = Math.Min(1.15, 0.42 + (up + down) / (1700 * dpi) + Math.Abs(x1 - x) / (3000 * dpi)) };
+        double y0 = Desk.Floor(x) + y; y1 = to != null ? to.Top + 3 * S : Desk.Floor(x1) + y1; double up = Math.Max(0, y0 - y1), down = Math.Max(0, y1 - y0);
+        hop = new Hop { X0 = x, Y0 = y0, X1 = x1, Y1 = y1, To = to, Up = (up > 0 ? 26 : 16) * S, Len = Math.Min(1.15, 0.42 + (up + down) / (1700 * dpi) + Math.Abs(x1 - x) / (3000 * dpi)) };
         if (Math.Abs(x1 - x) > 4) left = x1 < x; ledge = null; ledgeT = 0;
     }
     void HopDown()
@@ -61,12 +63,12 @@ partial class PetForm
         var h = hop; h.T += dt; double q = Math.Min(1, h.T / h.Len), e = h.Y1 < h.Y0 ? 1 - (1 - q) * (1 - q) : q * q; // w górę zwalnia, w dół przyspiesza
         if (h.To != null) // okno rusza się pod nią jeszcze w locie
         {
-            Ledges.RECT r; if (Ledges.Where(h.To.H, out r)) { h.Y1 = OnTop(r.T); }
+            Ledges.RECT r; if (Ledges.Where(h.To.H, out r)) { h.Y1 = r.T + 3 * S; }
             else { hop = null; vy = 0; Mode("fall", 1e9); return; }
         }
-        x = h.X0 + (h.X1 - h.X0) * q; y = Math.Min(0, h.Y0 + (h.Y1 - h.Y0) * e - Math.Sin(q * Math.PI) * h.Up);
+        x = h.X0 + (h.X1 - h.X0) * q; y = Math.Min(0, h.Y0 + (h.Y1 - h.Y0) * e - Math.Sin(q * Math.PI) * h.Up - Desk.Floor(x));
         if (q < 1) return;
-        x = h.X1; y = h.Y1; hop = null; if (h.To != null) Land(h.To);
+        x = h.X1; y = h.Y1 - Desk.Floor(x); hop = null; if (h.To != null) Land(h.To);
     }
     void Land(Ledge l)
     {
@@ -92,7 +94,7 @@ partial class PetForm
         y = Lift0(ledge);
         if ((ledgeCheck -= dt) <= 0)
         {
-            ledgeCheck = 0.5; int px = (int)x; var now = Ledges.Find(Work, 20 * S, 8 * S, 8 * S).Find(q => q.H == ledge.H && px >= q.L - 2 && px <= q.R + 2);
+            ledgeCheck = 0.5; int px = (int)x; var now = Ledges.Find(Desk.Areas, 20 * S, 8 * S, 8 * S).Find(q => q.H == ledge.H && px >= q.L - 2 && px <= q.R + 2);
             if (now == null) { if (P.Sleeping) FallOff(); else HopDown(); return hop == null && ledge != null; } // inne okno zasłoniło krawędź
             ledge = now;
         }
@@ -111,7 +113,7 @@ partial class PetForm
     }
 
     // te zajęcia są na ziemi, więc najpierw zeskakuje
-    bool OnGroundOnly { get { return mode == "fetch" || mode == "hunt" || mode == "togift" || mode == "tobed" || mode == "run" || mode == "carry" || mode == "rummage" || mode == "tag" || mode == "duet" || mode == "toblanket" || mode == "blanket"; } }
+    bool OnGroundOnly { get { return mode == "fetch" || mode == "hunt" || mode == "togift" || mode == "tobed" || mode == "run" || mode == "carry" || mode == "rummage" || mode == "tag" || mode == "duet" || mode == "toblanket" || mode == "blanket" || mode == "leash" || mode == "remind" || mode == "mud" || mode == "snatch" || mode == "pool" || mode == "leaves" || mode == "butterfly"; } }
 
     void LedgeWeights(Action<String, double> a, double m)
     {
@@ -125,7 +127,7 @@ partial class PetForm
         switch (what)
         {
             case "window": Climb(); return true;
-            case "tag": case "duet": case "flakes": if (ledge == null) return false; HopDown(); Mode("idle", 2); return true;
+            case "tag": case "duet": case "flakes": case "pool": case "leaves": case "butterfly": case "mud": case "snatch": if (ledge == null) return false; HopDown(); Mode("idle", 2); return true;
             case "down": HopDown(); Mode("idle", Pause()); return true;
             case "perch": Mode("perch", 14 + rnd.NextDouble() * 25); return true;
             case "napledge": sleepToy = ""; planNap = 8 * 60 * (1 + rnd.NextDouble()); Doze(); return true; // drzemka na okienku

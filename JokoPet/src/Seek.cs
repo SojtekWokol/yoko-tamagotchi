@@ -21,7 +21,7 @@ partial class PetForm
         seek = "dive"; seekT = 0; sink = 0; ledge = null; Say("Szukaj mnie!", 1.6); Mode("seek", 1e9);
     }
     // polecenia, które nie wywabiają jej z kryjówki
-    static bool Harmless(String c) { return c == "seek" || c == "state" || c == "show" || c == "hide" || c == "meet" || c == "skin" || c == "sound" || c == "snow" || c == "friend" || c == "xmas" || c == "log" || c == "quit" || c == "found" || c == "peekon" || c.StartsWith("hideat:") || c.StartsWith("seekt:") || c.StartsWith("wear:") || c.StartsWith("only:"); }
+    static bool Harmless(String c) { return c == "seek" || c == "state" || c == "show" || c == "hide" || c == "meet" || c == "skin" || c == "sound" || c == "snow" || c == "friend" || c == "xmas" || c == "log" || c == "quit" || c == "found" || c == "peekon" || c == "rain" || c == "care" || c == "pranks" || c == "shelf" || c == "city" || c == "home" || c.StartsWith("hideat:") || c.StartsWith("seekt:") || c.StartsWith("wear:") || c.StartsWith("only:"); }
     void EndSeek() { if (!Seeking) return; seek = ""; spot = null; sink = 0; ledge = null; hop = null; y = 0; vy = 0; x = Ground(x); if (mode == "seek") Mode("idle", 3); }
 
     // kryjówki: krawędzie okien, dół ekranu i rzeczy stojące na ziemi
@@ -29,18 +29,18 @@ partial class PetForm
     {
         var l = new List<Hideout>(); double far = 3 * Cell;
         foreach (var q in FindLedges()) if (!P.NoWindows) for (int i = 0; i < 2; i++) { double v = q.L + Edge + rnd.NextDouble() * Math.Max(0, q.R - q.L - 2 * Edge); Ledges.RECT r; if (Ledges.Where(q.H, out r)) l.Add(new Hideout { H = q.H, Top = q.Top, X = v, Dx = (int)v - r.L }); }
-        for (int i = 0; i < 2; i++) l.Add(new Hideout { Top = Work.Bottom, X = Work.Left + Cell + rnd.NextDouble() * (Work.Width - 2 * Cell) });
+        for (int i = 0; i < 2; i++) l.Add(new Hideout { X = Work.Left + Cell + rnd.NextDouble() * (Work.Width - 2 * Cell) });
         if (!P.ToysAway) { l.Add(new Hideout { Thing = box }); l.Add(new Hideout { Thing = bed }); }
         if (HasPresent && present.Visible) l.Add(new Hideout { Thing = present });
         foreach (var h in l) Follow(h);
-        var ok = l.FindAll(h => Math.Abs(h.X - x) > far || Math.Abs(h.Top - Work.Bottom) > far); if (ok.Count == 0) ok = l; return ok[rnd.Next(ok.Count)];
+        var ok = l.FindAll(h => Math.Abs(h.X - x) > far || Math.Abs(h.Top - Desk.Floor(h.X)) > far); if (ok.Count == 0) ok = l; return ok[rnd.Next(ok.Count)];
     }
     // kryjówka może się ruszyć razem z oknem albo rzeczą; false = zniknęła
     bool Follow(Hideout h)
     {
-        if (h.Thing != null) { h.X = h.Thing.X; h.Top = (int)(Work.Bottom + h.Thing.Y) - (h.Thing == box ? 25 : h.Thing.Face(false).Height - (h.Thing == bed ? 9 : 3)) * S; return h.Thing.Visible; }
-        if (h.H == IntPtr.Zero) { h.Top = Work.Bottom; return true; }
-        Ledges.RECT r; if (!Ledges.Where(h.H, out r) || r.T < Work.Top + 20 * S || r.T > Work.Bottom) return false; h.Top = r.T; h.X = r.L + h.Dx; return h.X > r.L && h.X < r.R;
+        if (h.Thing != null) { h.X = h.Thing.X; h.Top = (int)(Desk.Floor(h.X) + h.Thing.Y) - (h.Thing == box ? 25 : h.Thing.Face(false).Height - (h.Thing == bed ? 9 : 3)) * S; return h.Thing.Visible; }
+        if (h.H == IntPtr.Zero) { h.Top = Desk.Floor(h.X); return true; }
+        Ledges.RECT r; if (!Ledges.Where(h.H, out r)) return false; var at = Desk.At(r.L + h.Dx); if (r.T < at.Top + 20 * S || r.T > at.Bottom) return false; h.Top = r.T; h.X = r.L + h.Dx; return h.X > r.L && h.X < r.R;
     }
 
     void BehaveSeek(double dt)
@@ -54,7 +54,7 @@ partial class PetForm
         if (seek == "count")
         {
             if (seekT < 2.5) return;
-            spot = PickSpot(); y = spot.Top - Work.Bottom; x = spot.X; seek = "hidden"; seekT = 0; showT = 0; peeking = false; spotSeen = 0; return;
+            spot = PickSpot(); x = spot.X; y = spot.Top - Work.Bottom; seek = "hidden"; seekT = 0; showT = 0; peeking = false; spotSeen = 0; return;
         }
         if (!Follow(spot)) { spot = PickSpot(); sink = Deep; showT = 0; return; } // okno zamknięte: po cichu zmienia kryjówkę
         x = Clamp2(spot.X); y = spot.Top - Work.Bottom;

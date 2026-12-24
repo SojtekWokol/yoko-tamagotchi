@@ -23,7 +23,7 @@ partial class PetForm
         if (hiddenByUser) Exec("hide");
         if (treats.Count >= MaxTreats) { Say("Najpierw zjem te!", 2.5); return; }
         var w = new ToyWindow(id, src["item_" + id], src["lcd_item_" + id], dpi) { Lift = LiftAt };
-        var wa = Screen.PrimaryScreen.WorkingArea; var c = Cursor.Position;
+        var c = Cursor.Position; var wa = Desk.At(c.X);
         // spada z wysokości kursora; kilka naraz nie ląduje jeden na drugim
         w.Put(c.X + (rnd.NextDouble() - 0.5) * 40 * S * Math.Min(1, treats.Count), Math.Max(-wa.Height * 0.7, Math.Min(-60 * S, c.Y - wa.Bottom)));
         treats.Add(w); w.Step(0, S, P.Lcd); ShowToys();

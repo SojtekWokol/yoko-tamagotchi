@@ -53,7 +53,9 @@ for pre in ('', 'x'):
 for n in ('bow', 'bowblue', 'flowers', 'bowgold'):
     v = dict(l.strip().split('=') for l in open(R2 + 'heads.txt'))['idle'].split(';')[0]; x, y, g = map(int, v.split(',')); ic = Image.new('RGBA', (116, 116), (0, 0, 0, 255))
     ic.alpha_composite(Image.open(R2 + 'idle.png').convert('RGBA').crop((0, 0, 96, 84)), (10, 20)); ic.alpha_composite(Image.open(R2 + f'wear_{n}.png').crop((360, 0, 420, 60)), (10 + x - 30, 20 + y - 39)); ic.convert('RGB').save(f'{OUT}wear_{n}.png', optimize=True)
-SYM = {'fire': ['.....p.....', '.y...p...y.', '..y..p..y..', '...y.w.y...', '....www....', 'pppwwwwwppp', '....www....', '...y.w.y...', '..y..p..y..', '.y...p...y.', '.....p.....'],
+SYM = {'care': ['##########', '#........#', '#wwwwwwww#', '#bbbbbbbb#', '#bwbbbbbb#', '.#bwbbbB#.', '.#bbbbbB#.', '.#bbbbBB#.', '.#bbbbBB#.', '..######..'],
+ 'pranks': ['...kk.kk...', '...kk.kk...', '.kk.....kk.', '.kk.kkk.kk.', '...kkkkk...', '..kkkkkkk..', '..kkkkkkk..', '...kk.kk...'],
+ 'fire': ['.....p.....', '.y...p...y.', '..y..p..y..', '...y.w.y...', '....www....', 'pppwwwwwppp', '....www....', '...y.w.y...', '..y..p..y..', '.y...p...y.', '.....p.....'],
  'focus': ['..######..', '.#wwwwww#.', '#wwww#www#', '#wwww#www#', '#wwww#www#', '#wwww###w#', '#wwwwwwww#', '#wwwwwwww#', '.#wwwwww#.', '..######..'],
  'snow': ['....w....', '.w..w..w.', '..w.w.w..', '...www...', 'wwwwbwwww', '...www...', '..w.w.w..', '.w..w..w.', '....w....'],
  'sound': ['....##...', '...#w#.b.', '.###w#..b', '#wwww#b.b', '#wwww#b.b', '#wwww#b.b', '.###w#..b', '...#w#.b.', '....##...'],
@@ -61,3 +63,10 @@ SYM = {'fire': ['.....p.....', '.y...p...y.', '..y..p..y..', '...y.w.y...', '...
 for n, a in SYM.items():
     w, h = max(map(len, a)), len(a); s = Image.new('RGBA', (w, h)); [s.putpixel((x, y), C[c] + (255,)) for y, row in enumerate(a) for x, c in enumerate(row) if c != '.']
     im = Image.new('RGBA', (116, 116), (0, 0, 0, 255)); s = s.resize((w * 7, h * 7), 0); im.alpha_composite(s, (58 - s.width // 2, 50 - s.height // 2)); im.convert('RGB').save(OUT + f'stat_{n}.png')
+
+# rzeczy ze spaceru: smycz, półka, motylek
+for n, src, k in (('walkies', 'toy_find_leash', 4), ('shelf', 'toy_find_shelf', 1), ('butterfly', 'toy_find_butterfly', 6)):
+    s = Image.open(R2 + src + '.png').convert('RGBA')
+    if n == 'shelf':
+        for i, q in enumerate(('stick', 'cone', 'clover', 'coin', 'key', 'gem')): z = Image.open(R2 + f'toy_find_{q}.png').convert('RGBA'); c = (0, 2, 1, 3, 0, 2)[i]; s.alpha_composite(z, (5 + 90 * (2 * c + 1) // 8 - z.width // 2, 25 + 24 * (i // 2) - z.height))
+    s = s.resize((s.width * k, s.height * k), 0); im = Image.new('RGBA', (116, 116), (0, 0, 0, 255)); im.alpha_composite(s, (58 - s.width // 2, 50 - s.height // 2)); im.convert('RGB').save(OUT + f'stat_{n}.png')

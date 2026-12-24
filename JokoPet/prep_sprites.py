@@ -8,11 +8,12 @@ SHEETS = [t for t in [('gpt/s2_a.png', ['idle','walk','sit','sleep']), ('gpt/s2_
     ('gpt/s2_h.png', ['treat_sausage','treat_stick','treat_biscuit','treat_carrot']),
     ('gpt/s2_i.png', ['play_deer','carry_deer','gift','sleep_deer']), ('gpt/s2_j.png', ['rummage']),
     ('gpt/s2_k.png', ['spin','dead']), ('gpt/s2_l.png', ['cat_idle','cat_walk','cat_run','cat_sit']), ('gpt/s2_m.png', ['cat_sleep','cat_carry','cat_pounce','cat_stretch']),
-    ('gpt/s2_n.png', ['blanket','scared','tail','peek']), ('gpt/s2_o.png', ['cat_groom','cat_rub','licked','noses'])] if os.path.exists(t[0])]
+    ('gpt/s2_n.png', ['blanket','scared','tail','peek']), ('gpt/s2_o.png', ['cat_groom','cat_rub','licked','noses']), ('gpt/s2_p.png', ['umbrella','yawn','pool','leaves']), ('gpt/s2_q.png', ['cat_umbrella','cat_umbidle','cat_umbsit'])] if os.path.exists(t[0])]
+if os.environ.get('ONLY'): SHEETS = [t for t in SHEETS if t[0][4:-4] in os.environ['ONLY'].split(',')]   # szybki przebieg, np. ONLY=s2_a,s2_p,s2_q (a i p są wzorem kolorów)
 P = 3; W, H = 96, 84; GROUND = 82      # wielkość piksela w arkuszu i rozmiar klatki
 AIR = {'happy', 'run', 'cat_run', 'cat_pounce', 'cat_carry'}
 out = {}
-def clean(c):
+def clean(c, gaps=False):
     """Wygładza sylwetkę i rysuje obrys od nowa: równa linia 1 px bez ząbków."""
     a0 = c[..., 3] > 0; a0 = np.pad(a0, 4); rgb = np.pad(c[..., :3], ((4, 4), (4, 4), (0, 0)))
     m = nd.gaussian_filter(a0.astype(float), 1.25) > 0.5
@@ -20,9 +21,10 @@ def clean(c):
     for i in range(1, n + 1):
         if (lab == i).sum() < 60: m |= lab == i
     m[4 + GROUND:] &= a0[4 + GROUND:]
+    if gaps: m &= a0                                      # prześwit między kijkiem parasolki a głową zostaje pusty
     cross = nd.generate_binary_structure(2, 1); nb = nd.convolve(m.astype(int), cross.astype(int)) - m
     m &= nb > 1                                           # pojedyncze wystające piksele
-    m |= (nd.convolve(m.astype(int), cross.astype(int)) - m) >= 3
+    m |= ((nd.convolve(m.astype(int), cross.astype(int)) - m) >= 3) & (a0 if gaps else True)
     idx = nd.distance_transform_edt(~a0, return_distances=False, return_indices=True); col = rgb[idx[0], idx[1]].astype(float)
     r1 = m & ~nd.binary_erosion(m, cross); in1 = m & ~r1; r2 = in1 & ~nd.binary_erosion(in1, cross)
     old = a0 & ~nd.binary_erosion(a0, cross, iterations=2)  # skąd bierzemy kolor starego obrysu
@@ -36,7 +38,7 @@ def clean(c):
     L = res.sum(2); warm = r1 & (res[..., 0] > res[..., 2]) & (L > 215); res[warm] *= (215 / L[warm])[:, None]   # równie ciemny obrys na ogonie
     o = np.dstack([res, m * 255.]).astype(np.uint8); o[~m] = 0
     return o[4:-4, 4:-4]
-THIN = {'spin', 'dead', 'blanket', 'scared', 'tail', 'peek', 'licked', 'noses'}; RECOLOR = {'rummage', 'gift'}   # nowsze arkusze mają grubszy i prawie czarny obrys
+THIN = {'spin', 'dead', 'blanket', 'scared', 'tail', 'peek', 'licked', 'noses', 'umbrella', 'yawn', 'pool', 'leaves'}; RECOLOR = {'rummage', 'gift'}   # nowsze arkusze mają grubszy i prawie czarny obrys
 def match(c, name):
     """Obrys taki sam jak u Yoko w starszych arkuszach: cieńszy o piksel i ciepły brąz."""
     thin = name in THIN or name.startswith('cat_')
@@ -49,7 +51,9 @@ def match(c, name):
     line = nd.binary_propagation(rim & dark, mask=dark); med = np.median(v[line], axis=0)
     v[line] = v[line] * .35 + med * .65 + np.array([84, 41, 54]) - med; c[..., :3] = np.clip(v, 0, 255).astype(np.uint8); return c
 for path, names in SHEETS:
-    a = np.asarray(Image.open(path).convert('RGBA')).copy(); solid = a[..., 3] > 128
+    a = Image.open(path).convert('RGBA')
+    if 's2_q' in path: a = a.resize((a.width * 105 // 100, a.height * 105 // 100), Image.BICUBIC)   # kotek wyszedł mniejszy niż w innych arkuszach
+    a = np.asarray(a).copy(); solid = a[..., 3] > 128
     if a[..., 3].min() > 200:   # arkusz z białym tłem w kratkę: jasne i bezbarwne = tło (od brzegu oraz większe prześwity)
         c = a[..., :3].astype(int); light = (c.min(2) > 236) & (c.max(2) - c.min(2) < 9); bl, bn = nd.label(light)
         ar = nd.sum(light, bl, range(bn + 1)); edge = set(np.unique(np.r_[bl[0], bl[-1], bl[:, 0], bl[:, -1]])) - {0}
@@ -123,13 +127,30 @@ for path, names in SHEETS:
             row.append(c)
         al = np.stack(row)[..., 3].max(axis=(0, 1)); xs = np.where(al > 0)[0]; mid = (xs.min() + xs.max() + 1) // 2; l = max(0, min(40, mid - W // 2))
         print(name, 'szer', xs.max() - xs.min() + 1, 'góra', min(np.where(c[..., 3].any(1))[0].min() for c in row))
-        out[name] = [match(clean(c[:, l:l + W]), name) for c in row]
+        out[name] = [match(clean(c[:, l:l + W], '_umb' in name), name) for c in row]
 from tone import tone, stats   # te same kolory futra i obrysu we wszystkich pozach
-ref = stats(out['idle'])
+ref = stats(out['idle']); plain = stats(out['yawn'])
 for n in out:
-    if n != 'idle' and not n.startswith('cat_'): out[n] = tone(out[n], ref)
-for c in out.get('noses', []):   # arkusz wyszedł za różowy: jasne futro cieplejsze, jak w 'idle'
+    if n != 'idle' and not n.startswith('cat_'): out[n] = tone(out[n], ref, plain if n in ('umbrella', 'pool', 'leaves') else None)
+for c in out.get('noses', []) + out.get('umbrella', []):   # arkusz wyszedł za różowy: jasne futro cieplejsze, jak w 'idle'
     v = c[..., :3].astype(int); q = (c[..., 3] > 0) & (v[..., 0] > 185) & (v[..., 1] > 135) & (v[..., 1] - v[..., 2] < 31); c[..., 2][q] = np.clip(v[..., 1][q] - 31, 0, 255)
+for n in out:   # czasza Rudzika: równe trzy odcienie mięty zamiast szarych plam
+    if '_umb' not in n: continue
+    for c in out[n]:
+        v = c[..., :3].astype(int); m = c[..., 3] > 0; mint = m & (v[..., 1] > v[..., 0] + 14) & (v[..., 2] > v[..., 0] + 8); mint[44:] = False
+        lab, k = nd.label(mint, np.ones((3, 3))); mint = lab == 1 + np.argmax(nd.sum(mint, lab, range(1, k + 1))); lum = v @ np.array([.3, .59, .11])
+        for x in np.where(mint.any(0))[0]:
+            q = np.where(mint[:, x])[0]; mint[q[0]:q[-1] + 1, x] = True
+        mint &= m & (lum > 78)
+        for lo, hi, col in ((78, 142, (62, 138, 140)), (142, 186, (112, 196, 184)), (186, 999, (176, 236, 216))): c[..., :3][mint & (lum >= lo) & (lum < hi)] = col
+        ys, xs = np.where(mint); stray = m & ~mint & (v.min(2) > 205); stray[ys.max() + 2:] = False; stray[:, xs.min() + 12:] = False; c[stray] = 0
+if any('_umb' in n for n in out):   # rude futro w tym samym odcieniu co w zwykłym chodzie
+    def ginger(v): return (v[..., 3] > 0) & (v[..., 0] > 205) & (v[..., 1] > 125) & (v[..., 1] < 200) & (v[..., 2] < 120) & (v[..., 0] - v[..., 2] > 105)
+    w = np.concatenate(out['cat_walk'], 1).astype(int) if 'cat_walk' in out else np.asarray(Image.open('frames/cat_walk.png').convert('RGBA')).astype(int); goal = np.median(w[ginger(w)][:, :3], 0)
+    for n in out:
+        if '_umb' not in n: continue
+        z = np.concatenate(out[n], 1).astype(int); d = goal - np.median(z[ginger(z)][:, :3], 0)
+        for c in out[n]: v = c.astype(int); g = ginger(v); c[..., :3][g] = np.clip(v[..., :3][g] + d, 0, 255)
 rows = []
 for v in out.values():   # osobna paleta dla każdej animacji, żeby nie zgubić np. żółtej piłki
     r = np.concatenate(v, 1); op = r[r[..., 3] > 0][:, :3]
@@ -155,7 +176,7 @@ sq = Image.new('RGBA', (q, q), (0, 0, 0, 0)); sq.alpha_composite(hp, ((q - hp.wi
 big.save('pet.ico', sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])
 c = Image.new('RGBA', (arr.shape[1], arr.shape[0]), (90, 130, 170, 255)); c.alpha_composite(Image.fromarray(arr))
 S = 'podglad_'
-prev = Image.new('RGBA', (W * 12, H * 32), (90, 130, 170, 255))
+prev = Image.new('RGBA', (W * 12, H * 34), (90, 130, 170, 255))
 for i in range(len(out)): prev.alpha_composite(Image.fromarray(arr[i * H:(i + 1) * H]), ((i % 2) * W * 6, (i // 2) * H))
-prev.alpha_composite(Image.fromarray(lcd[:H]), (0, H * 31)); prev.alpha_composite(Image.fromarray(lcd[7 * H:8 * H]), (W * 6, H * 31))
+prev.alpha_composite(Image.fromarray(lcd[:H]), (0, H * 33)); prev.alpha_composite(Image.fromarray(lcd[7 * H:8 * H]), (W * 6, H * 33))
 prev.resize((prev.width * 3 // 2, prev.height * 3 // 2), 0).save(S + 'f1.png')

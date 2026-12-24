@@ -37,6 +37,11 @@ partial class PetForm
         a("tag", cat != null && P.Energy > 30 ? 5 * active * m : 0); // berek z kotkiem
         a("duet", cat != null && cat.Visible && !CatBusy ? 9 * m : 0);          // coś razem z Rudzikiem
         a("flakes", Snowing ? 12 * m : 0);
+        a("walkies", P.Energy > 35 && Idle < 60 ? 1.5 * m : 0);                       // zaprasza na spacer
+        if (SeasonPlay != "" && SeasonPlay != "flakes") a(SeasonPlay, Raining ? 0 : 5 * m); // motylek, basenik albo liście
+        a("yawn", P.Energy < 45 || DayTime.Night ? 4 : 0);
+        a("mud", !P.NoPranks && mudCool <= 0 && P.Clean < 70 && Idle < 300 ? 4 * m : 0);
+        a("snatch", CanSnatch ? 6 : 0);
         a("spin", Skill("spin") == Lessons ? 3 : 0); a("dead", Skill("dead") == Lessons ? 1.5 : 0);
         a("zoom", P.Energy > 45 ? 14 * active * m * fr : 0);
         a("carry", P.Fun < 75 && P.Energy > 20 ? T.Social * 0.2 * m * fb : 0);
@@ -56,7 +61,7 @@ partial class PetForm
 
     void Start(String what)
     {
-        var wa = Screen.PrimaryScreen.WorkingArea; zoom = 0; called = cheered = napAfter = greetAfter = false;
+        var wa = Work; zoom = 0; called = cheered = napAfter = greetAfter = false;
         if (Focusing && ledge == null) { GoSleep(0); return; }
         if (StartLedge(what)) return;
         switch (what)
@@ -69,6 +74,11 @@ partial class PetForm
             case "duet": StartDuet(PickDuet()); if (mode != "duet") Mode("idle", Pause()); break;
             case "tag": PlayTag(); if (mode != "tag") Mode("idle", Pause()); break;
             case "flakes": caught = 0; Say("Płatki!", 2); Mode("flakes", 1.32 * 4); break;
+            case "walkies": Say("Spacer? Kliknij mnie!", 6); offerUntil = t + 7; Mode("greet", 0); break;
+            case "pool": case "leaves": case "butterfly": StartSeason(what); break;
+            case "yawn": Yawn(null); break;
+            case "mud": StartMud(); break;
+            case "snatch": StartSnatch(); break;
             case "spin": case "dead": DoTrick(what); break;
             case "zoom": zoom = 2 + rnd.Next(3); target = ZoomTarget(); Say("Wrrruuum!", 2); Mode("run", 1e9); break;
             case "carry": Fetch(PickToy(), "ask"); break;
@@ -82,10 +92,11 @@ partial class PetForm
                 Nap(); break;
             case "napnow": GoSleep((DayTime.Night ? 30 : 8) * 60 * (1 + rnd.NextDouble())); break;
             case "stretch": Mode("stretch", 2.3); break;
-            default: target = Clamp(x + (rnd.NextDouble() - 0.5) * wa.Width * 0.5); Mode("walk", 1e9); break;
+            default: target = Whole(x + (rnd.NextDouble() - 0.5) * wa.Width * 0.5); Mode("walk", 1e9); break;
         }
     }
-    double ZoomTarget() { var wa = Screen.PrimaryScreen.WorkingArea; double d = Cell * (4 + rnd.NextDouble() * 5); return Clamp(x > wa.Left + wa.Width / 2 ? x - d : x + d); }
+    double ZoomTarget() { var wa = Work; double d = Cell * (4 + rnd.NextDouble() * 5); return Whole(x > wa.Left + wa.Width / 2 ? x - d : x + d); }
+    double Whole(double v) { return ledge != null ? Clamp(v) : Desk.Inside(Clamp(v), Cell * 0.5); } // nie staje na styku monitorów
     void Nap() { Start("napnow"); }
 
     // miła chwila + ewentualny nowy próg więzi (każdy ogłaszany tylko raz)
@@ -131,7 +142,7 @@ partial class PetForm
     // kursor kręci się tuż obok: Yoko patrzy na niego i zaprasza do zabawy
     bool WatchCursor(double dt)
     {
-        var c = Cursor.Position; double dx = c.X - x, dy = c.Y - (Screen.PrimaryScreen.WorkingArea.Bottom + y - Cell / 2);
+        var c = Cursor.Position; double dx = c.X - x, dy = c.Y - (Work.Bottom + y - Cell / 2);
         if (t < barkCool || Math.Abs(dx) < Cell * 0.45 || Math.Abs(dx) > Cell * 1.6 || Math.Abs(dy) > Cell * 0.9) { watchT = 0; return false; }
         if ((watchT += dt) < 1.2) return false;
         watchT = 0; barkCool = t + 150 - P.T.Social; left = dx < 0; Say(rnd.Next(2) == 0 ? "Hm?" : "Bawimy się?", 2); Mode("stretch", 2.3); return true;
@@ -156,6 +167,7 @@ partial class PetForm
                 if (modeT > modeLen)
                 {
                     P.Add(0, found ? 12 : 3, -1, -4);
+                    if (found && rnd.Next(2) == 0) { Treasure(null); Mode("happy", 1.32); break; }
                     if (found) { parts.Add(new Particle { Kind = "bone", X = 0, Y = -Cell * 0.8, Vy = -18, Max = 2 }); Say("Kość! Moja!", 2.5); Mode("happy", 1.32); }
                     else { Say("Nic tu nie ma…", 2); Mode("idle", Pause()); }
                 }

@@ -22,8 +22,8 @@ def stats(frames):
             t = a.sum(1); a = a[t >= np.percentile(t, 55)]
         r.append((np.median(a, 0), a.std(0) + 1e-6))
     return r
-def tone(frames, ref):
-    st = stats(frames); res = []
+def tone(frames, ref, st=None):   # st: pomiar z innej pozy z tego samego arkusza, gdy rekwizyt zakłóca kolory
+    st = st or stats(frames); res = []
     for c in frames:
         v, *ms = split(c); o = v.copy()
         for q, (m0, s0), (m1, s1), lo in zip(ms, st, ref, (.5, .75, 1)):

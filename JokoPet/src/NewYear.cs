@@ -16,10 +16,10 @@ class FireWindow : Form
     [System.Runtime.InteropServices.DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr o);
     [System.Runtime.InteropServices.DllImport("gdi32.dll")] static extern IntPtr GetStockObject(int i);
     [System.Runtime.InteropServices.DllImport("gdi32.dll")] static extern int SetPolyFillMode(IntPtr dc, int m);
-    static IntPtr Br(int r, int g, int b) { return CreateSolidBrush(r | g << 8 | b << 16); }
-    static readonly IntPtr KeyGdi = Br(1, 2, 3);
+    public static IntPtr Br(int r, int g, int b) { return CreateSolidBrush(r | g << 8 | b << 16); }
+    public static readonly IntPtr KeyGdi = Br(1, 2, 3);
     // wszystkie prostokąty jednego koloru w jednym wywołaniu, bo każde osobne kosztuje
-    static void Fill(IntPtr dc, List<Rectangle> l, IntPtr b)
+    public static void Fill(IntPtr dc, List<Rectangle> l, IntPtr b)
     {
         if (l.Count == 0) return; var p = new Point[l.Count * 4]; var n = new int[l.Count];
         for (int i = 0; i < n.Length; i++) { var q = l[i]; n[i] = 4; p[i * 4] = q.Location; p[i * 4 + 1] = new Point(q.Right, q.Top); p[i * 4 + 2] = new Point(q.Right, q.Bottom); p[i * 4 + 3] = new Point(q.Left, q.Bottom); }
@@ -34,19 +34,20 @@ class FireWindow : Form
     public FireWindow(float dpi)
     {
         foreach (var c in Colors) batch[c] = new List<Rectangle>();
-        u = Math.Max(1, (int)Math.Round(2 * dpi)); wa = Screen.PrimaryScreen.WorkingArea;
+        u = Math.Max(1, (int)Math.Round(2 * dpi)); wa = Desk.Bounds;
         FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; Bounds = wa; TopMost = true; Text = "JokoFire"; BackColor = Key; TransparencyKey = Key;
     }
     protected override CreateParams CreateParams { get { var c = base.CreateParams; c.ExStyle |= 0x80 | 0x20 | 0x80000 | 0x08000000 | 0x8; return c; } } // przepuszcza kliknięcia
+    protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Desk.NotFullscreen(Handle); }
     protected override bool ShowWithoutActivation { get { return true; } }
     public bool Done { get { return Left2 <= 0 && sparks.Count == 0; } }
     public int Alive { get { return sparks.Count; } }
 
     void Launch()
     {
-        Fired++; int a = rnd.Next(Colors.Length); var r = new Rocket { Top = wa.Top + wa.Height * (0.12 + rnd.NextDouble() * 0.33), Kind = rnd.Next(5), A = Colors[a], B = Colors[(a + 1 + rnd.Next(Colors.Length - 1)) % Colors.Length] };
-        double g = 520 * u, v = Math.Sqrt(2 * g * (wa.Bottom - r.Top)); // dolatuje do szczytu i tam wybucha
-        sparks.Add(new Spark { X = wa.Left + wa.Width * (0.08 + rnd.NextDouble() * 0.84), Y = wa.Bottom, Vx = (rnd.NextDouble() - 0.5) * 60 * u, Vy = -v, Max = 9, C = r.A, Size = 2, Head = r });
+        Fired++; int a = rnd.Next(Colors.Length); double sx = wa.Left + wa.Width * (0.04 + rnd.NextDouble() * 0.92); var at = Desk.At(sx); var r = new Rocket { Top = at.Top + at.Height * (0.12 + rnd.NextDouble() * 0.33), Kind = rnd.Next(5), A = Colors[a], B = Colors[(a + 1 + rnd.Next(Colors.Length - 1)) % Colors.Length] };
+        double g = 520 * u, v = Math.Sqrt(2 * g * (at.Bottom - r.Top)); // dolatuje do szczytu i tam wybucha
+        sparks.Add(new Spark { X = sx, Y = at.Bottom, Vx = (rnd.NextDouble() - 0.5) * 60 * u, Vy = -v, Max = 9, C = r.A, Size = 2, Head = r });
     }
     void Boom(Spark s)
     {
@@ -65,7 +66,7 @@ class FireWindow : Form
     }
     public void Advance(double dt)
     {
-        if (!Visible) return; var now = Screen.PrimaryScreen.WorkingArea; if (now != wa) { wa = now; Bounds = wa; sparks.Clear(); Invalidate(); return; }
+        if (!Visible) return; var now = Desk.Bounds; if (now != wa) { wa = now; Bounds = wa; sparks.Clear(); Invalidate(); return; }
         Left2 -= dt; if (Left2 > 0 && (next -= dt) <= 0) { Launch(); if (rnd.Next(3) == 0) Launch(); next = Left2 < 6 ? 0.2 : 0.35 + rnd.NextDouble() * 0.6; }
         using (var g = CreateGraphics())
         {

@@ -18,7 +18,7 @@ class Bond
     public readonly List<String> Events = new List<String>(); // "czas|co", najwyżej 20 ostatnich
     public Func<DateTime> Now = () => DateTime.Now; // podmieniane w testach
     readonly Random rnd = new Random();
-    int step = 1, today; double gained; String day = ""; DateTime petAt = DateTime.MinValue, treatAt = DateTime.MinValue, trickAt = DateTime.MinValue, calmAt = DateTime.MinValue, favAt = DateTime.MinValue;
+    int step = 1, today; double gained; String day = ""; DateTime petAt = DateTime.MinValue, treatAt = DateTime.MinValue, trickAt = DateTime.MinValue, calmAt = DateTime.MinValue, walkAt = DateTime.MinValue, careAt = DateTime.MinValue, favAt = DateTime.MinValue;
 
     public int Step { get { int s = 0; for (int i = 0; i < Steps.Length; i++) if (Trust >= Steps[i]) s = i; return s; } }
     public String Name { get { return Names[Step]; } }
@@ -26,7 +26,7 @@ class Bond
 
     static double Points(String kind)
     {
-        switch (kind) { case "calm": return 6; case "play": return 3; case "feed": case "accept": return 2; case "pet": case "treat": case "bath": case "wake": case "run": case "dig": case "trick": return 1; }
+        switch (kind) { case "calm": return 6; case "walk": case "play": return 3; case "feed": case "accept": return 2; case "pet": case "treat": case "care": case "bath": case "wake": case "run": case "dig": case "trick": return 1; }
         return 0;
     }
 
@@ -40,6 +40,8 @@ class Bond
         if (kind == "treat") { if ((n - treatAt).TotalMinutes < 30 && n >= treatAt) return 0; treatAt = n; } // przekupić się nie da
         if (kind == "trick") { if ((n - trickAt).TotalMinutes < 10 && n >= trickAt) return 0; trickAt = n; }
         if (kind == "calm") { if ((n - calmAt).TotalHours < 6 && n >= calmAt) return 0; calmAt = n; }
+        if (kind == "walk") { if ((n - walkAt).TotalMinutes < 60 && n >= walkAt) return 0; walkAt = n; }
+        if (kind == "care") { if ((n - careAt).TotalMinutes < 30 && n >= careAt) return 0; careAt = n; }
         Remember(kind);
         Add(Points(kind));
         if (++today == 3) Add(2); // dzień z trzema miłymi chwilami

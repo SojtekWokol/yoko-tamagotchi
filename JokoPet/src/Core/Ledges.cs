@@ -32,8 +32,8 @@ static class Ledges
     // położenie jednego okna; false, gdy zamknięte, zminimalizowane albo na cały ekran
     public static bool Where(IntPtr h, out RECT r) { r = new RECT(); if (!Shown(h) || IsZoomed(h)) return false; r = Frame(h); return true; }
 
-    // wa = obszar roboczy, room = ile miejsca musi być nad krawędzią, low = ile nad ziemią, width = najkrótszy kawałek
-    public static List<Ledge> Find(Rectangle wa, double room, double low, double width)
+    // was = obszary robocze monitorów, room = ile miejsca musi być nad krawędzią, low = ile nad ziemią, width = najkrótszy kawałek
+    public static List<Ledge> Find(List<Rectangle> was, double room, double low, double width)
     {
         var res = new List<Ledge>(); var above = new List<RECT>();
         EnumWindows((h, l) =>
@@ -43,7 +43,7 @@ static class Ledges
             if (pid == Me || !Shown(h) || (GetWindowLong(h, -20) & Skip) != 0 || GetWindowTextLength(h) == 0) return true;
             var c = new StringBuilder(40); GetClassName(h, c, 40); var n = c.ToString(); if (n == "Progman" || n == "WorkerW" || n == "Shell_TrayWnd") return true;
             var r = Frame(h); if (r.R - r.L < 60 || r.B - r.T < 40) return true;
-            if (!IsZoomed(h) && r.T >= wa.Top + room && r.T <= wa.Bottom - low)
+            if (!IsZoomed(h)) foreach (var wa in was) if (r.T >= wa.Top + room && r.T <= wa.Bottom - low)
                 foreach (var q in Free(r.T, Math.Max(r.L, wa.Left), Math.Min(r.R, wa.Right), above)) if (q.Y - q.X >= width) res.Add(new Ledge { H = h, Top = r.T, L = q.X, R = q.Y });
             above.Add(r); return true;
         }, IntPtr.Zero);

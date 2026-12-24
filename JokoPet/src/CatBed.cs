@@ -12,13 +12,13 @@ partial class PetForm
     // krawędź, za którą nie ma drugiego monitora, żeby kotek nie pojawiał się na sąsiednim ekranie; dir = kierunek od krawędzi do środka
     int EdgeFor(double near)
     {
-        var wa = Work; Func<int, bool> wall = px => { foreach (var q in Screen.AllScreens) if (q.Bounds.Contains(px, wa.Bottom - 20)) return false; return true; };
+        var wa = Work; Func<int, bool> wall = px => { foreach (var q in Screen.AllScreens) if (q.Bounds.Contains(px, Desk.Floor(px) - 20)) return false; return true; };
         bool l = wall(wa.Left - 20), r = wall(wa.Right + 20); if (l != r) return l ? 1 : -1; return near < wa.Left + wa.Width / 2.0 ? 1 : -1;
     }
     double CatHome()
     {
         double lo = Work.Left + 100 * S, hi = Work.Right - 100 * S; Func<double, double> fit = v => Math.Max(lo, Math.Min(hi, v));
-        if (catBedAt >= 0) return fit(Work.Left + Work.Width * catBedAt);
+        if (catBedAt >= 0) return fit(Home.Left + Home.Width * catBedAt);
         double best = fit(bed.X - 112 * S), room = -1e9; // obok legowiska Yoko, tam gdzie nic nie stoi
         foreach (var d in new[] { -112, 112, -170, 170, -230, 230 })
         {
@@ -38,7 +38,7 @@ partial class PetForm
     void DropCatBed()
     {
         if (catBed == null || !catBed.Held) return; cat.Free = catBed.Free = catBed.Held = false; double m = catBed.ImgWidth * S / 2.0 + 2;
-        catBed.Put(Math.Max(Work.Left + m, Math.Min(Work.Right - m, catBed.X)), 0); if (!catLeaving) KeepPositions();
+        catBed.Put(Desk.Inside(catBed.X, m), 0); if (!catLeaving) KeepPositions();
     }
     void CatGone()
     {
@@ -48,7 +48,7 @@ partial class PetForm
     void CatBedTick(double dt)
     {
         if (catBed.Held && cat.Dragged) DropCatBed();           // złapany w trakcie pchania
-        if (catBed.Held) { catBed.X = cat.X + pushDir * PushGap; if (catBed.Visible) catBed.Draw(S, P.Lcd); } else catBed.Step(dt, S, P.Lcd);
+        if (catBed.Held) { catBed.X = cat.X + pushDir * PushGap; catBed.Pushed(dt, S); if (catBed.Visible) catBed.Draw(S, P.Lcd); } else catBed.Step(dt, S, P.Lcd);
         if (cat.Mode == "sleep" && catNapBed && (!HasCatBed || Math.Abs(catBed.X - cat.X) > 30 * S)) { catNapBed = false; cat.Go("sit", 5); } // ktoś zabrał łóżeczko
         cat.Bed = HasCatBed && catBed.OnFloor && LiftOn(catBed, cat.X) > 0 ? catBed : HasBed && bed.OnFloor && LiftOn(bed, cat.X) > 0 ? bed : null;
     }

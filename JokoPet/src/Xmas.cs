@@ -26,7 +26,7 @@ partial class PetForm
     }
     void MakeXmas(Dictionary<String, double> pos)
     {
-        var wa = System.Windows.Forms.Screen.PrimaryScreen.WorkingArea;
+        var wa = Home;
         double spot = FreeSpot(50); // pierwszy raz: tam, gdzie jest wolne miejsce, a prezent tuż obok
         if (pos.ContainsKey("tree")) spot = pos["tree"];
         tree = new ToyWindow("tree", src["toy_tree"], src["lcd_toy_tree"], dpi) { Blink = src["toy_tree2"], BlinkLcd = src["lcd_toy_tree2"] };

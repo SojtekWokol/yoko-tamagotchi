@@ -33,6 +33,8 @@ static class Px
         { "z", new[] { "#######", "#wwwww#", "####w##", "..#w#..", "##w####", "#wwwww#", "#######" } },
     };
     static readonly Dictionary<String, Bitmap> cache = new Dictionary<String, Bitmap>();
+    public static void Put(String n, Bitmap b) { cache[n] = b; }
+    static Px() { var c = new[] { Color.FromArgb(255, 120, 150), Color.FromArgb(255, 209, 84), Color.FromArgb(120, 200, 255), Color.FromArgb(150, 230, 140) }; for (int i = 0; i < 4; i++) { var b = new Bitmap(2, 2); for (int k = 0; k < 4; k++) b.SetPixel(k % 2, k / 2, c[i]); Put("bit" + (i + 1), b); } }
     public static Bitmap Get(String n)
     {
         Bitmap b; if (cache.TryGetValue(n, out b)) return b;

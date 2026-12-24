@@ -7,11 +7,12 @@ using System.Windows.Forms;
 
 class CatWindow : Form
 {
-    public static readonly String[] Anims = { "cat_idle", "cat_walk", "cat_run", "cat_sit", "cat_sleep", "cat_carry", "cat_pounce", "cat_stretch", "cat_groom", "cat_rub" };
+    public static readonly String[] Anims = { "cat_idle", "cat_walk", "cat_run", "cat_sit", "cat_sleep", "cat_carry", "cat_pounce", "cat_stretch", "cat_groom", "cat_rub", "cat_umbrella", "cat_umbidle", "cat_umbsit" };
     const int FW = 96, FH = 84, FG = 82;
-    public double X, Y, Target, T, Len = 3; public new bool Left; public bool Dragged, Free; public ToyWindow Bed; public String Mode = "idle"; public ToyWindow Loot; public Action Clicked; public Func<double, int> Lift;
+    public double X, Y, Target, T, Len = 3; public new bool Left; public bool Dragged, Free, Rain; public ToyWindow Bed; public String Mode = "idle"; public ToyWindow Loot; public Action Clicked; public Func<double, int> Lift;
     readonly Dictionary<String, Bitmap> src = new Dictionary<String, Bitmap>(); readonly float dpi; double vy; Canvas cv; int scale; long key; bool moved, down; Point at; double gx, gy;
 
+    readonly Stepper step = new Stepper(); double rise;
     public CatWindow(float d)
     {
         dpi = d; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; TopMost = true; Text = "JokoCat"; Cursor = Cursors.Hand;
@@ -21,18 +22,18 @@ class CatWindow : Form
     protected override bool ShowWithoutActivation { get { return true; } }
     public bool OnFloor { get { return !Dragged && Y > -2; } }
     public bool Fast { get { return Mode == "run" || Mode == "steal" || Mode == "flee" || Mode == "gorun"; } }
-    public bool Moving { get { return Dragged || Y < 0 || Fast || Mode == "walk" || Mode == "tosleep" || Mode == "push" || Mode == "toleave" || Mode == "go" || Mode == "pounce"; } }
+    public bool Moving { get { return Dragged || Y < 0 || step.Active || Fast || Mode == "walk" || Mode == "tosleep" || Mode == "push" || Mode == "toleave" || Mode == "go" || Mode == "pounce"; } }
     public void Go(String m, double len) { Mode = m; T = 0; Len = len; }
 
     // ruch; zwraca true, gdy dotarł do celu albo skończył zajęcie
     public bool Step(double dt, int s)
     {
-        T += dt; var wa = Screen.PrimaryScreen.WorkingArea; if (Dragged) return false;
+        T += dt; var wa = Desk.World(X); rise = step.Update(X, !Dragged && Y == 0, dt, s); if (Dragged) return false;
         if (Y < 0) { vy += 2600 * dpi * dt; Y = Math.Min(0, Y + vy * dt); if (Y == 0) vy = 0; return false; }
         double m = 34 * s; bool done = false;
         if (Fast || Mode == "walk" || Mode == "tosleep" || Mode == "push" || Mode == "toleave" || Mode == "go")
         {
-            double to = Free ? Target : Math.Max(wa.Left + m, Math.Min(wa.Right - m, Target)), d = to - X, sp = (Mode == "flee" ? 215 : Fast ? 245 : Mode == "go" && Math.Abs(d) > 90 * s ? 120 : Mode == "go" ? 45 : Mode == "push" ? 75 : Mode == "toleave" || Mode == "tosleep" && Math.Abs(d) > 200 * s ? 90 : 30) * s * dt;
+            double aim = Mode == "walk" || Mode == "run" || Mode == "flee" ? Desk.Inside(Target, m) : Target, to = Free ? Target : Math.Max(wa.Left + m, Math.Min(wa.Right - m, aim)), d = to - X, sp = (Mode == "flee" ? 215 : Fast ? 245 : Mode == "go" && Math.Abs(d) > 90 * s ? 120 : Mode == "go" ? 45 : Mode == "push" ? 75 : Mode == "toleave" || Mode == "tosleep" && Math.Abs(d) > 200 * s ? 90 : 30) * s * dt;
             if (Math.Abs(d) > 1) Left = d < 0; if (Math.Abs(d) <= sp) { X = to; done = true; } else X += Math.Sign(d) * sp;
         }
         else done = T > Len;
@@ -41,13 +42,15 @@ class CatWindow : Form
     static int Loop(double t, params double[] fd) { double sum = 0; for (int i = 1; i < fd.Length; i += 2) sum += fd[i]; t %= sum; for (int i = 0; i < fd.Length; i += 2) { if (t < fd[i + 1]) return (int)fd[i]; t -= fd[i + 1]; } return (int)fd[0]; }
     String Anim(out int f)
     {
-        if (Dragged || Y < 0) { f = 2; return "cat_pounce"; }
+        if (Dragged || Y < 0 || step.Active && Loot == null) { f = 2; return "cat_pounce"; }
         if (Loot != null) { f = Fast ? (int)(T * 14) % 6 : 0; return "cat_carry"; }
+        if (Rain && Mode == "idle") { f = Loop(T, 0, 1.9, 1, .13, 0, .8, 2, .4, 0, .3, 3, .5, 0, 1.4); return "cat_umbidle"; }
+        if (Rain && Mode == "sit") { f = Loop(T, 0, 2.2, 1, .14, 0, 1.2, 2, .15, 0, .9, 4, .5, 0, .8, 3, 1.3); return "cat_umbsit"; }
         switch (Mode)
         {
             case "push": case "toleave": f = (int)(T * 13) % 6; return "cat_walk";
-            case "walk": case "tosleep": f = (int)(T * 9) % 6; return "cat_walk";
-            case "go": f = (int)(T * 11) % 6; return "cat_walk";
+            case "walk": case "tosleep": f = (int)(T * 9) % 6; return Rain ? "cat_umbrella" : "cat_walk";
+            case "go": f = (int)(T * 11) % 6; return Rain ? "cat_umbrella" : "cat_walk";
             case "groom": f = Loop(T, 0, .25, 1, .16, 2, .2, 1, .16, 2, .2, 3, .16, 2, .2, 4, .5, 5, .35); return "cat_groom";
             case "rub": f = Loop(T, 0, .3, 1, .3, 2, .35, 3, .4, 2, .3, 4, .45); return "cat_rub";
             case "crouch": f = (int)(T * 5) % 2 == 0 ? 0 : 1; return "cat_pounce";
@@ -63,24 +66,25 @@ class CatWindow : Form
     {
         if (!Visible) return; int f; var a = Anim(out f);
         if (cv == null || scale != s) { if (cv != null) cv.Dispose(); cv = new Canvas(FW * s, FH * s); scale = s; key = 0; }
-        int px = (int)Math.Round(X) - FW * s / 2, py = (int)Math.Round(Screen.PrimaryScreen.WorkingArea.Bottom + Y) - s - FG * s - (Dragged || Lift == null ? 0 : Lift(X));
+        int off = a.StartsWith("cat_umb") ? (Left ? -7 : 7) * s : 0; // w tych klatkach kotek stoi bliżej ogona, bo z przodu jest parasolka
+        int px = (int)Math.Round(X) + off - FW * s / 2, py = (int)Math.Round(Desk.Floor(X) + Y + rise) - s - FG * s - (Dragged || Lift == null ? 0 : Lift(X));
         long k = 1 + a.GetHashCode() * 31L + f + px * 100003L + py * 1009L + (Left ? 7 : 0) + (retro ? 13 : 0) + (Bed != null && Math.Abs(Bed.X - X) < 90 * s ? (long)Bed.X * 7919L : 0); if (k == key) return; key = k;
         var g = cv.G; Px.Sharp(g); g.Clear(Color.Transparent);
-        if (OnFloor && Mode != "pounce") { var c = Color.FromArgb(46, 40, 20, 30); Px.Fill(g, c, (FW / 2 - 22) * s, FG * s, 44 * s, s); }
+        if (OnFloor && !step.Active && Mode != "pounce") { var c = Color.FromArgb(46, 40, 20, 30); Px.Fill(g, c, (FW / 2 - 22) * s - off, FG * s, 44 * s, s); }
         var st = g.Save(); g.TranslateTransform(FW / 2 * s, 0); if (Left) g.ScaleTransform(-1, 1);
         g.DrawImage(src[(retro ? "lcd_" : "") + a], new Rectangle(-FW / 2 * s, 0, FW * s, FH * s), f * FW, 0, FW, FH, GraphicsUnit.Pixel); g.Restore(st);
-        if (Bed != null && !Dragged && Y > -2 && Math.Abs(Bed.X - X) < Bed.ImgWidth * s / 2) // przednie futerko łóżeczka zasłania łapki
+        if (Bed != null && !Dragged && !step.Active && Y > -2 && Math.Abs(Bed.X - X) < Bed.ImgWidth * s / 2) // przednie futerko łóżeczka zasłania łapki
         {
-            var bi = Bed.Face(retro); const int rim = 11; int bx = (int)Math.Round(Bed.X) - bi.Width * s / 2 - px, by = Screen.PrimaryScreen.WorkingArea.Bottom - s - rim * s - py;
+            var bi = Bed.Face(retro); const int rim = 11; int bx = (int)Math.Round(Bed.X) - bi.Width * s / 2 - px, by = Desk.Floor(Bed.X) - s - rim * s - py;
             g.DrawImage(bi, new Rectangle(bx, by, bi.Width * s, rim * s), 0, bi.Height - rim, bi.Width, rim, GraphicsUnit.Pixel);
         }
         cv.Push(Handle, px, py);
     }
-    protected override void OnMouseDown(MouseEventArgs e) { if (e.Button != MouseButtons.Left) return; at = Cursor.Position; down = true; moved = false; gx = X - at.X; gy = Y - at.Y; Capture = true; }
+    protected override void OnMouseDown(MouseEventArgs e) { if (e.Button != MouseButtons.Left) return; at = Cursor.Position; down = true; moved = false; gx = X - at.X; gy = Desk.Floor(X) + Y - at.Y; Capture = true; }
     protected override void OnMouseMove(MouseEventArgs e)
     {
         if (!down || e.Button != MouseButtons.Left) return; var c = Cursor.Position; if (!moved && Math.Abs(c.X - at.X) + Math.Abs(c.Y - at.Y) <= 6) return;
-        moved = Dragged = true; X = c.X + gx; Y = Math.Min(0, c.Y + gy);
+        moved = Dragged = true; X = c.X + gx; Y = Math.Min(0, c.Y + gy - Desk.Floor(X));
     }
     void Let() { if (Dragged) { Dragged = false; vy = 0; Go("idle", 3); } moved = down = false; }
     protected override void OnMouseUp(MouseEventArgs e) { if (e.Button != MouseButtons.Left) return; bool click = down && !moved; Let(); if (click && Clicked != null) Clicked(); }
@@ -131,7 +135,7 @@ partial class PetForm
     void CatTick(double dt)
     {
         if (cat == null || !cat.Visible) return;
-        bool done = cat.Step(dt, S); if (done && CatMoves()) { if (cat == null) return; done = false; } CatBedTick(dt); if (CatBusy) { cat.Draw(S, P.Lcd); return; }
+        cat.Rain = Raining; bool done = cat.Step(dt, S); if (done && CatMoves()) { if (cat == null) return; done = false; } CatBedTick(dt); if (CatBusy) { cat.Draw(S, P.Lcd); return; }
         if (cat.Loot != null && (cat.Dragged || !P.NoFriend && P.ToysAway)) GiveBack();
         if (Focusing && cat.OnFloor && cat.Mode != "sleep" && cat.Mode != "tosleep") { GiveBack(); CatNap(); done = false; }
         if ((catCool -= dt) <= 0 && YokoFree && cat.OnFloor && cat.Loot == null && cat.Mode != "steal") { int q = rnd.Next(10); if (q < 2) Steal(); else if (q < 3) PlayTag(); else StartDuet(PickDuet()); if (catCool <= 0) catCool = 20; }
@@ -146,7 +150,7 @@ partial class PetForm
         cuddle = (P.Sleeping || Booming) && HasBed && Math.Abs(bed.X - x) < 30 * S && rnd.NextDouble() < cuddleOdds; // wtula się w nią na dużym legowisku
         if (cuddle) { cat.Target = x + (cat.X < x ? -1 : 1) * 44 * S; cat.Go("tosleep", 0); return; }
         if (HasCatBed && !own) { cat.Target = catBed.X; cat.Go("tosleep", 0); return; }
-        double side = cat.X < x ? -1 : 1; cat.Target = x + side * 52 * S; if (cat.Target < Work.Left + 34 * S || cat.Target > Work.Right - 34 * S) cat.Target = x - side * 52 * S; cat.Go("tosleep", 0);
+        double side = cat.X < x ? -1 : 1; cat.Target = x + side * 52 * S; if (cat.Target < Desk.At(x).Left + 34 * S || cat.Target > Desk.At(x).Right - 34 * S) cat.Target = x - side * 52 * S; cat.Go("tosleep", 0);
     }
     void CatNext()
     {
