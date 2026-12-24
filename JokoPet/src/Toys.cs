@@ -52,12 +52,14 @@ partial class PetForm
         bed = new ToyWindow("bed", src["toy_bed"], src["lcd_toy_bed"], dpi);
         bed.Put(wa.Left + wa.Width * (pos.ContainsKey("bed") ? pos["bed"] : 0.88), 0);
         bed.Clicked = delegate { Exec("nap"); }; bed.Settled = delegate { KeepPositions(); };
+        if (pos.ContainsKey("catbed")) catBedAt = pos["catbed"];
         MakeXmas(pos); MakeBox(pos);
     }
     void KeepPositions()
     {
         var wa = Screen.PrimaryScreen.WorkingArea; var l = new List<String>();
         foreach (var w in new List<ToyWindow>(toys) { bed, tree, present, box }) l.Add(w.Id + ":" + ((w.X - wa.Left) / wa.Width).ToString("0.####", CultureInfo.InvariantCulture));
+        if (catBed != null && !catBed.Held && !catBed.Free && !catLeaving) catBedAt = (catBed.X - wa.Left) / wa.Width; if (catBedAt >= 0) l.Add("catbed:" + catBedAt.ToString("0.####", CultureInfo.InvariantCulture));
         P.ToyPos = String.Join(",", l);
     }
     void ShowToys()
@@ -65,19 +67,25 @@ partial class PetForm
         bool on = !(Away || P.ToysAway), xt = on && Xmas, xp = on && HasPresent && mode != "gift";
         if (tree.Visible != xt) tree.Visible = xt; if (present.Visible != xp) present.Visible = xp; W.Raise(tree);
         foreach (var w in toys) { bool v = on && !w.Held && !w.Boxed && Owned(w.Id); if (w.Visible != v) w.Visible = v; }
-        if (bed.Visible != on) bed.Visible = on; bool xb = on && mode != "rummage"; if (box.Visible != xb) box.Visible = xb; W.Raise(bed); W.Raise(present); W.Raise(box);
+        if (bed.Visible != on) bed.Visible = on; bool xb = on && mode != "rummage"; if (box.Visible != xb) box.Visible = xb; W.Raise(bed);
+        if (catBed != null) { bool cb = on && cat != null && cat.Visible; if (catBed.Visible != cb) catBed.Visible = cb; W.Raise(catBed); }
+        W.Raise(present); W.Raise(box);
         foreach (var w in treats) { bool v = !Away; if (w.Visible != v) w.Visible = v; }
         foreach (var w in toys) W.Raise(w); foreach (var w in treats) W.Raise(w); if (cat != null) W.Raise(cat); W.Raise(this); // legowisko pod spodem, Yoko na samej górze
     }
-    List<ToyWindow> AllThings() { var l = new List<ToyWindow>(toys) { bed, tree, present, box }; l.AddRange(treats); return l; }
+    List<ToyWindow> AllThings() { var l = new List<ToyWindow>(toys) { bed, tree, present, box }; if (catBed != null) l.Add(catBed); l.AddRange(treats); return l; }
     bool HasBed { get { return !P.ToysAway && !bed.Dragged; } }
     // miękkie futro: kto wejdzie na legowisko, stoi trochę wyżej
     int LiftAt(double px)
     {
-        if (P.ToysAway || bed.Dragged || bed.Y < -2) return 0;
+        return Math.Max(LiftOn(bed, px), LiftOn(catBed, px));
+    }
+    int LiftOn(ToyWindow bed, double px)
+    {
+        if (bed == null || bed.Held || P.ToysAway || bed.Dragged || bed.Y < -2) return 0;
         double edge = bed.ImgWidth * S / 2.0 - Math.Abs(px - bed.X); return (int)(Math.Max(0, Math.Min(1, edge / (16.0 * S))) * 9 * S);
     }
-    bool ToysMoving { get { if (bed.Visible && bed.Moving || tree.Visible && tree.Moving || present.Visible && present.Moving || box.Visible && box.Moving) return true; foreach (var w in treats) if (w.Visible && w.Moving) return true; foreach (var w in toys) if (w.Visible && w.Moving) return true; return false; } }
+    bool ToysMoving { get { if (catBed != null && catBed.Visible && catBed.Moving || bed.Visible && bed.Moving || tree.Visible && tree.Moving || present.Visible && present.Moving || box.Visible && box.Moving) return true; foreach (var w in treats) if (w.Visible && w.Moving) return true; foreach (var w in toys) if (w.Visible && w.Moving) return true; return false; } }
 
     static bool Holds(String m, String withToy) { return m == "play" || m == "carry" || m == "ask" || m == "sleep" && withToy != ""; }
     // zabawka znika z pulpitu, bo jest na rysunku Yoko

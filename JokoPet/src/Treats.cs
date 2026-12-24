@@ -56,7 +56,7 @@ partial class PetForm
     {
         P.Add(eating.Food * dt / modeLen, eating.Fun * dt / modeLen, 0, -1 * dt / modeLen);
         if (modeT <= modeLen) return;
-        Burst("heart", 3); Good("treat"); Mode("idle", 2 + rnd.NextDouble() * 3); Taught(); P.Save();
+        Burst("heart", 3); Good("treat"); var last = eating.Id; Mode("idle", 2 + rnd.NextDouble() * 3); bool taught = Learning; Taught(); P.Save(); if (!taught && mode == "idle") ShareTreat(last);
     }
     // wącha, podnosi, gryzie i gryzie, oblizuje się
     int TreatFrame()

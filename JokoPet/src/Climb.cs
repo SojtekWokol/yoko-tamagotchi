@@ -111,7 +111,7 @@ partial class PetForm
     }
 
     // te zajęcia są na ziemi, więc najpierw zeskakuje
-    bool OnGroundOnly { get { return mode == "fetch" || mode == "hunt" || mode == "togift" || mode == "tobed" || mode == "run" || mode == "carry" || mode == "rummage" || mode == "tag" || mode == "toblanket" || mode == "blanket"; } }
+    bool OnGroundOnly { get { return mode == "fetch" || mode == "hunt" || mode == "togift" || mode == "tobed" || mode == "run" || mode == "carry" || mode == "rummage" || mode == "tag" || mode == "duet" || mode == "toblanket" || mode == "blanket"; } }
 
     void LedgeWeights(Action<String, double> a, double m)
     {
@@ -125,7 +125,7 @@ partial class PetForm
         switch (what)
         {
             case "window": Climb(); return true;
-            case "tag": case "flakes": if (ledge == null) return false; HopDown(); Mode("idle", 2); return true;
+            case "tag": case "duet": case "flakes": if (ledge == null) return false; HopDown(); Mode("idle", 2); return true;
             case "down": HopDown(); Mode("idle", Pause()); return true;
             case "perch": Mode("perch", 14 + rnd.NextDouble() * 25); return true;
             case "napledge": sleepToy = ""; planNap = 8 * 60 * (1 + rnd.NextDouble()); Doze(); return true; // drzemka na okienku

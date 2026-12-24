@@ -93,7 +93,7 @@ namespace Loupedeck.YokoPlugin
             ("treat:sausage", "Serdelek", "treat_sausage", 2), ("treat:stick", "Kabanos", "treat_stick", 2), ("treat:biscuit", "Ciasteczko", "treat_biscuit", 2), ("treat:carrot", "Marchewka", "treat_carrot", 2),
             ("trick:sit", "Siad", "sit", 4), ("trick:paw", "Łapka", "paw", 3), ("trick:spin", "Obrót", "spin", 2), ("trick:dead", "Zdechł pies", "dead", 3),
             ("wear:bow", "Różowa kokardka", "!wear_bow", 0), ("wear:bowblue", "Niebieska kokardka", "!wear_bowblue", 0), ("wear:flowers", "Wianek", "!wear_flowers", 0), ("wear:bowgold", "Złota kokardka", "!wear_bowgold", 0),
-            ("focus", "Skupienie", "!stat_focus", 0), ("sound", "Dźwięki", "!stat_sound", 0), ("snow", "Śnieg", "!stat_snow", 0), ("fire", "Fajerwerki", "!stat_fire", 0), ("seek", "Chowany", "peek", 4), ("friend", "Rudzik", "cat_idle", 0),
+            ("focus", "Skupienie", "!stat_focus", 0), ("sound", "Dźwięki", "!stat_sound", 0), ("snow", "Śnieg", "!stat_snow", 0), ("fire", "Fajerwerki", "!stat_fire", 0), ("seek", "Chowany", "peek", 4), ("friend", "Rudzik", "cat_idle", 0), ("duet", "Razem", "cat_rub", 2),
         };
 
         public static Double Stat(String id, PetState s) => id switch { "feed" => s.Hunger, "play" => s.Fun, "bath" => s.Clean, "sleep" or "nap" => s.Energy, "pet" => s.Trust, _ => id.StartsWith("play:") ? s.Fun : id.StartsWith("treat:") ? s.Hunger : -1 };
@@ -261,7 +261,7 @@ namespace Loupedeck.YokoPlugin
     public class YokoFolder : PluginDynamicFolder
     {
         private static readonly String[] Main = { "pet", "stat:hunger", "stat:fun", "stat:energy", "stat:clean", "stat:bond", "menu:actions", "meet" };
-        private static readonly String[] Actions = { "menu:back", "feed", "menu:treats", "menu:toys", "menu:tricks", "seek", "sleep", "bath", "focus", "menu:wear", "window", "call", "friend", "snow", "fire", "sound", "xmas", "skin", "hide", "gift", "pet" };
+        private static readonly String[] Actions = { "menu:back", "feed", "menu:treats", "menu:toys", "menu:tricks", "seek", "sleep", "bath", "focus", "menu:wear", "window", "call", "duet", "friend", "snow", "fire", "sound", "xmas", "skin", "hide", "gift", "pet" };
         private static readonly String[] Tricks = { "menu:actions", "trick:sit", "trick:paw", "trick:spin", "trick:dead", "menu:treats" };
         private static readonly String[] Wear = { "menu:actions", "wear:bow", "wear:bowblue", "wear:flowers", "wear:bowgold" };
         private static readonly String[] Toys = { "menu:actions", "play:slipper", "play:hedgehog", "play:long", "play:ball", "play:deer", "tidy", "toys" };

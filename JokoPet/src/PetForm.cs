@@ -35,7 +35,7 @@ partial class PetForm : Form
     bool hiddenByUser, hiddenByGame, moved; Point downAt; double grabDx, grabDy;
     static readonly String[] Anims = { "idle", "walk", "sit", "sleep", "eat", "play", "happy", "bath", "sad", "dirty", "run", "pet", "bark", "dig", "sniff", "stretch", "greet", "belly", "carry", "paw",
         "play_slipper", "play_hedgehog", "play_long", "play_deer", "carry_deer", "sleep_deer", "gift", "rummage", "carry_slipper", "carry_hedgehog", "carry_long", "sleep_slipper", "sleep_hedgehog",
-        "treat_sausage", "treat_stick", "treat_biscuit", "treat_carrot", "spin", "dead", "blanket", "scared", "tail", "peek" };
+        "treat_sausage", "treat_stick", "treat_biscuit", "treat_carrot", "spin", "dead", "blanket", "scared", "tail", "peek", "licked", "noses" };
     const int FW = 96, FH = 84, FG = 82; // rozmiar klatki i linia łap
     const String RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
@@ -47,7 +47,7 @@ partial class PetForm : Form
         var asm = Assembly.GetExecutingAssembly();
         foreach (var n0 in Anims) foreach (var n in new[] { n0, "lcd_" + n0 })
             using (var s = asm.GetManifestResourceStream(n + ".png")) using (var b = new Bitmap(s)) src[n] = new Bitmap(b);
-        foreach (var k in Toys) foreach (var n in new[] { "toy_" + k.Id, "lcd_toy_" + k.Id, "toy_bed", "lcd_toy_bed" }) if (!src.ContainsKey(n))
+        foreach (var k in Toys) foreach (var n in new[] { "toy_" + k.Id, "lcd_toy_" + k.Id, "toy_bed", "lcd_toy_bed", "toy_catbed", "lcd_toy_catbed" }) if (!src.ContainsKey(n))
             using (var s = asm.GetManifestResourceStream(n + ".png")) using (var b = new Bitmap(s)) src[n] = new Bitmap(b);
         foreach (var k in Treats) foreach (var pre in new[] { "", "lcd_" })
             using (var s = asm.GetManifestResourceStream(pre + "toy_" + k.Id + ".png")) using (var b = new Bitmap(s)) src[pre + "item_" + k.Id] = new Bitmap(b);
@@ -83,6 +83,7 @@ partial class PetForm : Form
         ToolStripItem deerItem = null; foreach (var k in Toys) { var id = k.Id; deerItem = tm.DropDownItems.Add(k.Name, null, delegate { Exec("play:" + id); }); }
         tm.DropDownItems.Add(new ToolStripSeparator()); tm.DropDownItems.Add("Sprzątnij do skrzynki", null, delegate { Exec("tidy"); });
         m.Items.Add("Zabawa w chowanego", null, delegate { Exec("seek"); });
+        m.Items.Add("Zabawa z Rudzikiem", null, delegate { Exec("duet"); });
         var miToys = new ToolStripMenuItem("Schowaj zabawki", null, delegate { Exec("toys"); });
         var tr = new ToolStripMenuItem("Sztuczka"); m.Items.Add(tr); foreach (var k0 in TrickIds) { var id = k0; tr.DropDownItems.Add(TrickName(id), null, delegate { Exec("trick:" + id); }); }
         var wr = new ToolStripMenuItem("Szafa"); m.Items.Add(wr); foreach (var k0 in WearIds) { var id = k0; wr.DropDownItems.Add(id, null, delegate { Exec("wear:" + id); }); }
@@ -141,6 +142,7 @@ partial class PetForm : Form
             case "sound": ToggleSound(); break;
             case "snow": ToggleSnow(); break;
             case "friend": ToggleFriend(); break;
+            case "duet": Together(); break;
             case "windows": P.NoWindows = !P.NoWindows; if (P.NoWindows && ledge != null) { HopDown(); if (!P.Sleeping) Mode("idle", 4); } break;
             case "show": if (meeting) ToggleMeeting(); if (hiddenByUser) Exec("hide"); break;
             case "hide": hiddenByUser = !hiddenByUser; EndSeek(); if (hiddenByUser && card != null) card.Close(); ApplyVisible(); break;
@@ -177,13 +179,14 @@ partial class PetForm : Form
                 if (debug && cmd.StartsWith("focus:")) ToggleFocus(double.Parse(cmd.Substring(6)));
                 if (debug && cmd.StartsWith("clock:")) { var a = cmd.Split(':'); Season.Shift = new DateTime(DateTime.Now.Year, int.Parse(a[1]), int.Parse(a[2]), int.Parse(a[3]), int.Parse(a[4]), int.Parse(a[5])) - DateTime.Now; }
                 if (debug && cmd == "found") Found(); if (debug && cmd == "peekon") { peeking = true; spotSeen = 5; showT = 4; } if (debug && cmd.StartsWith("hideat:")) { var k = cmd.Substring(7); for (int i = 0; i < 200; i++) { var h = PickSpot(); if ((h.Thing != null ? h.Thing.Id : h.H != IntPtr.Zero ? "win" : "floor") == k) { spot = h; break; } } seek = "hidden"; mode = "seek"; sink = Deep; showT = 0; ledge = null; hop = null; peeking = false; } if (debug && cmd.StartsWith("seekt:")) seekT = double.Parse(cmd.Substring(6));
+                if (debug && cmd.StartsWith("duet:")) { if (cmd == "duet:cuddle") { cuddleOdds = 1; } else if (cmd == "duet:half") shareOdds = 1; else if (cmd.StartsWith("duet:bed")) { StartDuet("bed"); kicks = cmd == "duet:bed1" ? 1 : 2; } else StartDuet(cmd.Substring(5)); }
                 if (debug && cmd == "steal") Steal(); if (debug && cmd == "tag") Start("tag");
                 if (debug && cmd.StartsWith("learn:")) P.Tricks[cmd.Substring(6)] = 3;
                 if (cmd.StartsWith("play:") && FindToy(cmd.Substring(5)) != null) Play(cmd.Substring(5));
                 if (debug && cmd.StartsWith("fetch:")) { var a = cmd.Split(':'); Fetch(a[1], a[2]); }
                 if (debug && cmd.StartsWith("nap:")) { sleepToy = cmd.Substring(4); planNap = 0; Fetch(sleepToy, "sleep"); }
                 if (debug && cmd.StartsWith("fling:")) { var a = cmd.Split(':'); var w = Win(a[1]); w.Y = -200; w.Fling(double.Parse(a[2]), double.Parse(a[3])); }
-                if (debug && cmd == "log") { var l = new List<String>(); foreach (var w in AllThings()) l.Add(w.Id + " x=" + (int)w.X + " y=" + (int)w.Y + (w.Visible ? " widac" : " ukryta") + (w.Held ? " trzyma" : "") + (w.Boxed ? " w skrzynce" : "")); File.WriteAllText(Path.Combine(Path.GetTempPath(), "yoko_toys.txt"), "{krawedzie " + FindLedges().Count + "} " + (ledge != null ? "[okienko " + (int)y + "] " : hop != null ? "[skok " + (int)y + "] " : y < 0 ? "[w gorze " + (int)y + "] " : "") + mode + " x=" + (int)x + (left ? " <- " : " -> ") + String.Join("; ", l) + "; kot " + (cat == null ? "brak" : cat.Mode + " x=" + (int)cat.X + (cat.Loot != null ? " z klapkiem" : "") + (cat.Visible ? " widac" : " ukryty")) + "; dzwieki " + Sound.Played + " " + Sound.Last + "; snieg " + (Snowing ? snow.Settled + "/" + snow.OnGround : "nie") + "; skupienie " + (int)focusLeft + "; ognie " + (Booming ? fire.Fired + "/" + fire.Alive : "nie") + " strach " + (int)fear + "; chowany " + (Seeking ? seek + " " + (int)seekT + "s zanurzenie " + (int)sink + (spot == null ? "" : spot.Thing != null ? " za " + spot.Thing.Id : spot.H != IntPtr.Zero ? " okno " + spot.H : " dol ekranu") : "nie") + "; mowi " + say); }
+                if (debug && cmd == "log") { var l = new List<String>(); foreach (var w in AllThings()) l.Add(w.Id + " x=" + (int)w.X + " y=" + (int)w.Y + (w.Visible ? " widac" : " ukryta") + (w.Held ? " trzyma" : "") + (w.Boxed ? " w skrzynce" : "")); File.WriteAllText(Path.Combine(Path.GetTempPath(), "yoko_toys.txt"), "{krawedzie " + FindLedges().Count + "} " + (ledge != null ? "[okienko " + (int)y + "] " : hop != null ? "[skok " + (int)y + "] " : y < 0 ? "[w gorze " + (int)y + "] " : "") + mode + (duet != "" ? ":" + duet + dP + "/" + kicks : "") + " x=" + (int)x + (left ? " <- " : " -> ") + String.Join("; ", l) + "; kot " + (cat == null ? "brak" : cat.Mode + " x=" + (int)cat.X + (cat.Loot != null ? " z klapkiem" : "") + (cat.Visible ? " widac" : " ukryty")) + "; dzwieki " + Sound.Played + " " + Sound.Last + "; snieg " + (Snowing ? snow.Settled + "/" + snow.OnGround : "nie") + "; skupienie " + (int)focusLeft + "; ognie " + (Booming ? fire.Fired + "/" + fire.Alive : "nie") + " strach " + (int)fear + "; chowany " + (Seeking ? seek + " " + (int)seekT + "s zanurzenie " + (int)sink + (spot == null ? "" : spot.Thing != null ? " za " + spot.Thing.Id : spot.H != IntPtr.Zero ? " okno " + spot.H : " dol ekranu") : "nie") + "; mowi " + say); }
                 if (debug && cmd.StartsWith("date:")) { var a = cmd.Split(':'); Season.Force = new DateTime(2026, int.Parse(a[1]), int.Parse(a[2])); ShowToys(); }
                 if (debug && cmd.StartsWith("only:")) { only.Clear(); foreach (var q in cmd.Substring(5).Split(',')) only.Add(new IntPtr(long.Parse(q))); seenAt = -9; }
                 if (debug && cmd.StartsWith("dropat:")) { var a = cmd.Split(':'); ledge = null; hop = null; x = double.Parse(a[1]); y = double.Parse(a[2]) - Work.Bottom; vy = 0; Mode("fall", 1e9); }
@@ -298,6 +301,7 @@ partial class PetForm : Form
             case "climb": BehaveClimb(dt); break;
             case "perch": if (modeT > modeLen) Mode("stretch", 2.3); break;
             case "tag": BehaveTag(dt); break;
+            case "duet": BehaveDuet(dt); break;
             case "flakes": BehaveFlakes(); break;
             case "trick": case "puzzled": if (modeT > modeLen) { if (mode == "trick") Burst("heart", 2); Mode("idle", mode == "trick" ? Pause() : 8); } break;
             case "scare": case "toblanket": case "blanket": BehaveFear(dt); break;
@@ -349,6 +353,7 @@ partial class PetForm : Form
             case "hunt": f = (int)(modeT * 15) % 6; return "run";
             case "climb": f = (int)(modeT * (ClimbRuns ? 15 : 9)) % 6; return ClimbRuns ? "run" : "walk";
             case "perch": f = modeT < 0.3 || modeLen - modeT < 0.3 ? 0 : Loop(modeT, 1, 3.2, 2, .16, 1, 2.1, 0, 1.4); return "sleep";
+            case "duet": return DuetAnim(out f);
             case "tag": f = (int)(modeT * 15) % 6; return "run";
             case "flakes": f = Loop(modeT, 0, .1, 1, .09, 2, .1, 3, .12, 4, .1, 5, .15); return "happy";
             case "trick": case "puzzled": return TrickAnim(out f);
@@ -406,10 +411,10 @@ partial class PetForm : Form
         DrawWear(g, a, f, s);
         if (Xmas && !WearsHat) DrawHat(g, a, f, s);
         g.Restore(st);
-        if (mode != "drag" && mode != "seek" && LiftAt(x) > 0) // przednie futro legowiska zasłania łapki
+        if (mode != "drag" && mode != "seek") foreach (var on in new[] { bed, catBed }) if (LiftOn(on, x) > 0) // przednie futro legowiska zasłania łapki
         {
-            var bi = src[(P.Lcd ? "lcd_" : "") + "toy_bed"]; const int rim = 11;
-            int bx = (int)Math.Round(bed.X) - bi.Width * s / 2 - (wx - cx), gy = Screen.PrimaryScreen.WorkingArea.Bottom - s - rim * s - (wy - by - s);
+            var bi = on.Face(P.Lcd); const int rim = 11;
+            int bx = (int)Math.Round(on.X) - bi.Width * s / 2 - (wx - cx), gy = Screen.PrimaryScreen.WorkingArea.Bottom - s - rim * s - (wy - by - s);
             g.DrawImage(bi, new Rectangle(bx, gy, bi.Width * s, rim * s), 0, bi.Height - rim, bi.Width, rim, GraphicsUnit.Pixel);
         }
         foreach (var q in parts)

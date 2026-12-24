@@ -108,7 +108,7 @@ partial class PetForm
     {
         if (Booming || Away) return; EndSeek();
         fire = new FireWindow(dpi) { Left2 = seconds }; fire.Show(); ShowToys(); fear = 100; soothed = false; soothT = 0; fireT = 0;
-        if (cat != null && cat.OnFloor && !cat.Dragged) { GiveBack(); cat.Go("sleep", 20); } // Rudzika nic nie rusza
+        if (cat != null && cat.OnFloor && !cat.Dragged && !CatBusy && cat.Mode != "sleep") { GiveBack(); CatNap(); } // Rudzika nic nie rusza
         if (mode == "drag" || mode == "fall" || hop != null) return;
         P.Sleeping = false; zoom = 0; called = napAfter = greetAfter = bringBack = false; plan = ""; Say("Co to było?!", 2); Mode("scare", 1.7);
     }

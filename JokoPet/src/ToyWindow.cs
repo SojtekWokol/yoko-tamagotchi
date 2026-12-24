@@ -8,7 +8,7 @@ class ToyWindow : Form
 {
     public readonly String Id;
     public double X, Y, Vx, Vy;          // X = środek, Y = wysokość nad ziemią (<0 = w górze)
-    public bool Held, Dragged, Boxed;    // Boxed = leży w skrzynce, Held = Yoko ma ją w pyszczku albo się nią bawi
+    public bool Held, Dragged, Boxed, Free;    // Free = może być za krawędzią ekranu, Boxed = leży w skrzynce, Held = Yoko ma ją w pyszczku albo się nią bawi
     public Action<ToyWindow> Thrown, Clicked, Settled;
     public Func<double, int> Lift;       // o ile pikseli wyżej leży, gdy jest na legowisku
     public Bitmap Blink, BlinkLcd;       // druga klatka (migające światełka)

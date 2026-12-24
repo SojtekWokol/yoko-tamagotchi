@@ -35,6 +35,7 @@ partial class PetForm
         if (P.B.Step >= 4) fb *= 1.5;
         a("dig", (2 + T.Curious * 0.12) * m * fd);
         a("tag", cat != null && P.Energy > 30 ? 5 * active * m : 0); // berek z kotkiem
+        a("duet", cat != null && cat.Visible && !CatBusy ? 9 * m : 0);          // coś razem z Rudzikiem
         a("flakes", Snowing ? 12 * m : 0);
         a("spin", Skill("spin") == Lessons ? 3 : 0); a("dead", Skill("dead") == Lessons ? 1.5 : 0);
         a("zoom", P.Energy > 45 ? 14 * active * m * fr : 0);
@@ -65,6 +66,7 @@ partial class PetForm
             case "sniff": target = Clamp(x + (rnd.Next(2) * 2 - 1) * (2 + rnd.NextDouble() * 3) * Cell); Mode("sniff", 1e9); break;
             case "dig": found = rnd.NextDouble() < 0.35; Mode("dig", 5); break;
             case "bark": Fright(); break;
+            case "duet": StartDuet(PickDuet()); if (mode != "duet") Mode("idle", Pause()); break;
             case "tag": PlayTag(); if (mode != "tag") Mode("idle", Pause()); break;
             case "flakes": caught = 0; Say("Płatki!", 2); Mode("flakes", 1.32 * 4); break;
             case "spin": case "dead": DoTrick(what); break;
